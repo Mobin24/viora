@@ -107,6 +107,7 @@
   --shadow-raised: 0 4px 14px -4px rgb(19 29 51 / 0.12), 0 1px 3px rgb(19 29 51 / 0.06);
   --shadow-pop: 0 18px 50px -12px rgb(11 18 36 / 0.35);
 
+  --animate-scan: scanline 1.6s ease-in-out infinite;
   --animate-fade-in: fade-in 0.18s ease-out both;
   --animate-rise: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-sheet: sheet 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -118,6 +119,7 @@
   @keyframes sheet { from { transform: translateY(100%) } to { transform: none } }
   @keyframes pop { from { opacity: 0; transform: scale(0.96) translateY(6px) } to { opacity: 1; transform: none } }
   @keyframes shimmer { from { background-position: -400px 0 } to { background-position: 400px 0 } }
+  @keyframes scanline { 0% { top: -15% } 50% { top: 100% } 100% { top: -15% } }
 }
 
 @layer base {
