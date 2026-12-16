@@ -25,7 +25,7 @@ function isFull(date, time) {
   return h % 5 === 0
 }
 
-function BookingBody({ onClose, doctor, facility, offer }) {
+function BookingBody({ onClose, doctor, facility, offer, preset }) {
   const { L, t, date: fmtDate, time, money, n, digits } = useLang()
   const { db, update } = useData()
   const { user } = useAuth()
@@ -33,7 +33,7 @@ function BookingBody({ onClose, doctor, facility, offer }) {
   const [memberId, setMemberId] = useState(user.patient.id)
   const [day, setDay] = useState(null)
   const [slot, setSlot] = useState(null)
-  const [reason, setReason] = useState(offer ? t(offer.title) : '')
+  const [reason, setReason] = useState(offer ? t(offer.title) : preset?.length ? preset.map((k) => LAB_TESTS[k]?.short).join(', ') : '')
   const [home, setHome] = useState(false)
   const [done, setDone] = useState(null)
 
@@ -232,13 +232,13 @@ function BookingBody({ onClose, doctor, facility, offer }) {
   )
 }
 
-export default function BookingSheet({ open, onClose, doctor, facility, offer }) {
+export default function BookingSheet({ open, onClose, doctor, facility, offer, tests }) {
   const { L } = useLang()
   const { user } = useAuth()
   if (!open || user?.role !== 'patient') return null
   return (
     <Modal open onClose={onClose} title={doctor ? L('Book a serial', 'সিরিয়াল নিন') : L('Book a test', 'টেস্ট বুক করুন')} size="lg">
-      <BookingBody onClose={onClose} doctor={doctor} facility={facility} offer={offer} />
+      <BookingBody onClose={onClose} doctor={doctor} facility={facility} offer={offer} preset={tests} />
     </Modal>
   )
 }

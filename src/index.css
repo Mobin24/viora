@@ -191,3 +191,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Accessibility: larger text setting (Me > Settings) */
+html.text-large body { zoom: 1.12; }

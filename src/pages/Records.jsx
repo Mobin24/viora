@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus, Search, Printer, Trash2, Share2, TriangleAlert, FolderOpen, History, X, Sparkles } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { RecordRow, RecordBody, RecordHeader } from '../components/records.jsx'
@@ -49,9 +49,16 @@ function MemberSwitch() {
 function Records() {
   const { id } = useParams()
   const { db } = useData()
-  const { user } = useAuth()
+  const { user, switchMember } = useAuth()
   const { L, t, n, digits } = useLang()
   const desktop = useIsDesktop()
+  const [params, setParams] = useSearchParams()
+  const memberParam = params.get('member')
+  useEffect(() => {
+    if (!memberParam) return
+    if (user.members.some((m) => m.id === memberParam) && user.patient.id !== memberParam) switchMember(memberParam)
+    setParams({}, { replace: true })
+  }, [memberParam, user, switchMember, setParams])
   const patient = user.patient
   const [type, setType] = useState('all')
   const [q, setQ] = useState('')
