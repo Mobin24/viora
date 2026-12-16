@@ -1,0 +1,191 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/hind-siliguri/400.css";
+@import "@fontsource/hind-siliguri/500.css";
+@import "@fontsource/hind-siliguri/600.css";
+@import "@fontsource/hind-siliguri/700.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "leaflet/dist/leaflet.css";
+
+/* ------------------------------------------------------------------
+   Viora design tokens: colours are taken from the Viora logo
+   (teal-blue ribbon, green swoosh, navy wordmark, cyan pulse line).
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-canvas: #f3f6f8;
+
+  --color-brand-50: #edf8f8;
+  --color-brand-100: #d2eeef;
+  --color-brand-200: #a6dce0;
+  --color-brand-300: #70c3ca;
+  --color-brand-400: #3ba3af;
+  --color-brand-500: #178795;
+  --color-brand-600: #0c7182;
+  --color-brand-700: #0b5c6b;
+  --color-brand-800: #0c4b58;
+  --color-brand-900: #0d3e49;
+  --color-brand-950: #062730;
+
+  --color-ink-50: #f5f7fa;
+  --color-ink-100: #ecf0f4;
+  --color-ink-150: #e3e8ee;
+  --color-ink-200: #d5dce5;
+  --color-ink-300: #b5c0ce;
+  --color-ink-400: #8794a8;
+  --color-ink-500: #637189;
+  --color-ink-600: #4a5770;
+  --color-ink-700: #334058;
+  --color-ink-800: #1f2b42;
+  --color-ink-900: #131d33;
+  --color-ink-950: #0b1224;
+
+  --color-mint-50: #e9f8f1;
+  --color-mint-100: #cbefdf;
+  --color-mint-200: #98dfc2;
+  --color-mint-300: #5fcb9f;
+  --color-mint-400: #2fb783;
+  --color-mint-500: #18a673;
+  --color-mint-600: #10895e;
+  --color-mint-700: #0e6d4c;
+  --color-mint-800: #0d573e;
+
+  --color-azure-50: #eef4fe;
+  --color-azure-100: #d9e6fc;
+  --color-azure-200: #b5cdf8;
+  --color-azure-300: #86aef2;
+  --color-azure-400: #5389e8;
+  --color-azure-500: #2f6bdb;
+  --color-azure-600: #2456bf;
+  --color-azure-700: #1f469a;
+  --color-azure-800: #1e3c7c;
+
+  --color-honey-50: #fef7e8;
+  --color-honey-100: #fcebc4;
+  --color-honey-200: #f8d68a;
+  --color-honey-300: #f2bc51;
+  --color-honey-400: #e9a42e;
+  --color-honey-500: #d98c1b;
+  --color-honey-600: #b96f13;
+  --color-honey-700: #935414;
+  --color-honey-800: #794417;
+
+  --color-alert-50: #fef0f0;
+  --color-alert-100: #fcdcdc;
+  --color-alert-200: #f9bdbd;
+  --color-alert-300: #f39494;
+  --color-alert-400: #e96565;
+  --color-alert-500: #da4545;
+  --color-alert-600: #c0322f;
+  --color-alert-700: #9e2926;
+  --color-alert-800: #832524;
+
+  --color-iris-50: #f4f2fe;
+  --color-iris-100: #e9e5fc;
+  --color-iris-200: #d4ccf9;
+  --color-iris-300: #b6a8f3;
+  --color-iris-400: #957eea;
+  --color-iris-500: #7a5dde;
+  --color-iris-600: #6747c9;
+  --color-iris-700: #5639a8;
+
+  --color-coral-50: #fff4ef;
+  --color-coral-100: #ffe5da;
+  --color-coral-200: #ffc8b2;
+  --color-coral-300: #fca27f;
+  --color-coral-400: #f77e53;
+  --color-coral-500: #ec6236;
+  --color-coral-600: #d54b23;
+  --color-coral-700: #b03c1e;
+
+  --color-pulse-400: #22b8d8;
+  --color-pulse-500: #11a3c6;
+
+  --shadow-card: 0 1px 2px rgb(19 29 51 / 0.04), 0 1px 3px rgb(19 29 51 / 0.05);
+  --shadow-raised: 0 4px 14px -4px rgb(19 29 51 / 0.12), 0 1px 3px rgb(19 29 51 / 0.06);
+  --shadow-pop: 0 18px 50px -12px rgb(11 18 36 / 0.35);
+
+  --animate-fade-in: fade-in 0.18s ease-out both;
+  --animate-rise: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-sheet: sheet 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  @keyframes sheet { from { transform: translateY(100%) } to { transform: none } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.96) translateY(6px) } to { opacity: 1; transform: none } }
+  @keyframes shimmer { from { background-position: -400px 0 } to { background-position: 400px 0 } }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  html.text-large { font-size: 112.5%; }
+  body {
+    @apply bg-canvas text-ink-800 antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  html[lang="bn"] body { line-height: 1.6; }
+  html[lang="bn"] .bn-tight { line-height: 1.35; }
+  ::selection { background: var(--color-brand-200); }
+  button, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; border-radius: 6px; }
+  input, textarea, select { font: inherit; }
+  img { user-select: none; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-ink-150 bg-white shadow-card; }
+  .label { @apply mb-1.5 block text-[13px] font-semibold text-ink-700; }
+  .field {
+    @apply h-11 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-[15px] text-ink-900 placeholder:text-ink-400 transition outline-none;
+  }
+  .field:focus { @apply border-brand-500 ring-4 ring-brand-500/15; }
+  .field-area { @apply h-auto min-h-24 py-2.5 leading-relaxed; }
+  .eyebrow { @apply text-[11px] font-bold tracking-[0.08em] text-ink-500 uppercase; }
+  html[lang="bn"] .eyebrow { @apply tracking-normal text-[12px] normal-case; }
+  .num { font-variant-numeric: tabular-nums; }
+  .scroll-x { @apply flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain; scrollbar-width: none; }
+  .scroll-x::-webkit-scrollbar { display: none; }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-ink-100) 0, var(--color-ink-50) 50%, var(--color-ink-100) 100%);
+    background-size: 800px 100%;
+    @apply animate-shimmer rounded-lg;
+  }
+  .dot-grid {
+    background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .dot-grid-dark {
+    background-image: radial-gradient(rgb(12 113 130 / 0.12) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .brand-gradient { background: linear-gradient(135deg, #0d3e49 0%, #0c5c6b 45%, #0f7d78 78%, #18a673 130%); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Leaflet: match the app */
+.leaflet-container { font-family: var(--font-sans); background: #e9eef1; }
+.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow-pop); padding: 0; }
+.leaflet-popup-content { margin: 0; width: auto !important; }
+.leaflet-popup-tip { box-shadow: none; }
+.leaflet-control-zoom a { color: var(--color-ink-700); }
+.leaflet-control-attribution { font-size: 10px; }
+.vio-pin { background: none; border: none; }
+
+/* Print: only the document being printed */
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .print-area { box-shadow: none !important; border: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
