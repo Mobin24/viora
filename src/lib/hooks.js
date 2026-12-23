@@ -30,6 +30,6 @@ export function useIsDesktop() {
 
 export function useDocumentTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} · Viora` : 'Viora · Unified National Health Record'
+    document.title = title ? `${title} · Viora` : 'Viora · Lifetime health record'
   }, [title])
 }

@@ -8,39 +8,51 @@
 @import "leaflet/dist/leaflet.css";
 
 /* ------------------------------------------------------------------
-   Viora design tokens: colours are taken from the Viora logo
-   (teal-blue ribbon, green swoosh, navy wordmark, cyan pulse line).
+   Viora design tokens: neumorphism (soft UI).
+   One base surface (#E8E8E8); depth comes from paired shadows, white
+   from the top left and grey to the bottom right. Clinical alerts keep
+   strong red/amber on a flat tint so they are never lost in the relief.
 ------------------------------------------------------------------- */
+:root {
+  --neu-base: #e8e8e8;
+  --neu-blue: #c8e0f4;
+  --neu-pink: #f5e0e8;
+  --neu-light: #ffffff;
+  --neu-dark: #d0d0d0;
+  --neu-accent: #7b68ee;
+  --neu-heading: #3f3f46;
+  --neu-text: #52525b;
+}
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Hind Siliguri", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-canvas: #f3f6f8;
+  --color-canvas: #e8e8e8;
 
-  --color-brand-50: #edf8f8;
-  --color-brand-100: #d2eeef;
-  --color-brand-200: #a6dce0;
-  --color-brand-300: #70c3ca;
-  --color-brand-400: #3ba3af;
-  --color-brand-500: #178795;
-  --color-brand-600: #0c7182;
-  --color-brand-700: #0b5c6b;
-  --color-brand-800: #0c4b58;
-  --color-brand-900: #0d3e49;
-  --color-brand-950: #062730;
+  --color-brand-50: #ebe8fb;
+  --color-brand-100: #dfdbfa;
+  --color-brand-200: #c5bef4;
+  --color-brand-300: #a89df0;
+  --color-brand-400: #9083ee;
+  --color-brand-500: #7b68ee;
+  --color-brand-600: #5b47cc;
+  --color-brand-700: #4c3ab3;
+  --color-brand-800: #3f3193;
+  --color-brand-900: #33287a;
+  --color-brand-950: #221a55;
 
-  --color-ink-50: #f5f7fa;
-  --color-ink-100: #ecf0f4;
-  --color-ink-150: #e3e8ee;
-  --color-ink-200: #d5dce5;
-  --color-ink-300: #b5c0ce;
-  --color-ink-400: #8794a8;
-  --color-ink-500: #637189;
-  --color-ink-600: #4a5770;
-  --color-ink-700: #334058;
-  --color-ink-800: #1f2b42;
-  --color-ink-900: #131d33;
-  --color-ink-950: #0b1224;
+  --color-ink-50: #efeff0;
+  --color-ink-100: #dfdfe2;
+  --color-ink-150: #d6d6da;
+  --color-ink-200: #cbcbd1;
+  --color-ink-300: #a9a9b3;
+  --color-ink-400: #666670;
+  --color-ink-500: #5c5c66;
+  --color-ink-600: #52525b;
+  --color-ink-700: #46464e;
+  --color-ink-800: #3f3f46;
+  --color-ink-900: #2f2f36;
+  --color-ink-950: #1d1d22;
 
   --color-mint-50: #e9f8f1;
   --color-mint-100: #cbefdf;
@@ -103,9 +115,10 @@
   --color-pulse-400: #22b8d8;
   --color-pulse-500: #11a3c6;
 
-  --shadow-card: 0 1px 2px rgb(19 29 51 / 0.04), 0 1px 3px rgb(19 29 51 / 0.05);
-  --shadow-raised: 0 4px 14px -4px rgb(19 29 51 / 0.12), 0 1px 3px rgb(19 29 51 / 0.06);
-  --shadow-pop: 0 18px 50px -12px rgb(11 18 36 / 0.35);
+  --shadow-card: -4px -4px 10px #fff, 4px 4px 10px #d0d0d0;
+  --shadow-raised: -5px -5px 15px #fff, 5px 5px 15px #d0d0d0;
+  --shadow-pop: 0 18px 50px -12px rgb(29 29 34 / 0.35);
+  --shadow-inset: inset -3px -3px 8px #fff, inset 3px 3px 8px #d0d0d0;
 
   --animate-scan: scanline 1.6s ease-in-out infinite;
   --animate-fade-in: fade-in 0.18s ease-out both;
@@ -137,19 +150,67 @@
   ::selection { background: var(--color-brand-200); }
   button, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 3px solid var(--neu-accent); outline-offset: 3px; }
+  h1, h2, h3 { color: var(--neu-heading); font-weight: 600; }
   input, textarea, select { font: inherit; }
   img { user-select: none; }
 }
 
 @layer components {
-  .card { @apply rounded-2xl border border-ink-150 bg-white shadow-card; }
+  .card {
+    border-radius: 1.5rem;
+    background: var(--neu-base);
+    box-shadow: -8px -8px 22px var(--neu-light), 8px 8px 22px var(--neu-dark);
+  }
+  .inset {
+    border-radius: 1rem;
+    background: var(--neu-base);
+    box-shadow: inset -4px -4px 10px var(--neu-light), inset 4px 4px 10px var(--neu-dark);
+  }
+  .button {
+    border: 0;
+    border-radius: 9999px;
+    background: var(--neu-base);
+    color: var(--neu-heading);
+    font-weight: 600;
+    box-shadow: -5px -5px 12px var(--neu-light), 5px 5px 12px var(--neu-dark);
+    transition: box-shadow 150ms ease, color 150ms ease;
+  }
+  .button:hover { box-shadow: -3px -3px 8px var(--neu-light), 3px 3px 8px var(--neu-dark); }
+  .button:active, .button[aria-pressed="true"], .button.is-active {
+    box-shadow: inset -4px -4px 10px var(--neu-light), inset 4px 4px 10px var(--neu-dark);
+  }
+  .button:disabled { box-shadow: none; color: #84848e; }
+  .button--primary { color: var(--color-brand-700); }
+  .button--danger { background: var(--color-alert-600); color: #fff; }
+  .button--danger:active { box-shadow: inset 3px 3px 8px rgb(0 0 0 / 0.35); }
+  .button--danger:disabled { background: var(--color-ink-200); color: #6b6b76; }
+  .button--flat { box-shadow: none; }
+  .button--flat:hover { box-shadow: -3px -3px 8px var(--neu-light), 3px 3px 8px var(--neu-dark); }
+  /* Pastel tints: small raised icons and badges only */
+  .chip {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 1rem;
+    background: var(--neu-blue);
+    color: var(--neu-heading);
+    box-shadow: -4px -4px 10px var(--neu-light), 4px 4px 10px var(--neu-dark);
+  }
+  .chip--pink { background: var(--neu-pink); }
+  .chip--sm { width: 2.5rem; height: 2.5rem; border-radius: 0.85rem; }
+  .progress { height: 0.5rem; border-radius: 9999px; box-shadow: inset -2px -2px 5px var(--neu-light), inset 2px 2px 5px var(--neu-dark); }
+  .progress__fill { height: 100%; border-radius: inherit; background: linear-gradient(145deg, #7b68ee, #9370db); box-shadow: 0 0 10px rgb(123 104 238 / 0.5); }
   .label { @apply mb-1.5 block text-[13px] font-semibold text-ink-700; }
   .field {
-    @apply h-11 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-[15px] text-ink-900 placeholder:text-ink-400 transition outline-none;
+    @apply h-12 w-full rounded-2xl border border-transparent px-4 text-[15px] text-ink-900 placeholder:text-ink-400;
+    background: var(--neu-base);
+    box-shadow: inset -3px -3px 8px var(--neu-light), inset 3px 3px 8px var(--neu-dark);
   }
-  .field:focus { @apply border-brand-500 ring-4 ring-brand-500/15; }
-  .field-area { @apply h-auto min-h-24 py-2.5 leading-relaxed; }
+  .field:focus-visible, .field:focus-within { outline: 3px solid var(--neu-accent); outline-offset: 1px; }
+  .field-area { @apply h-auto min-h-24 py-3 leading-relaxed; }
   .eyebrow { @apply text-[11px] font-bold tracking-[0.08em] text-ink-500 uppercase; }
   html[lang="bn"] .eyebrow { @apply tracking-normal text-[12px] normal-case; }
   .num { font-variant-numeric: tabular-nums; }
@@ -160,15 +221,6 @@
     background-size: 800px 100%;
     @apply animate-shimmer rounded-lg;
   }
-  .dot-grid {
-    background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-  .dot-grid-dark {
-    background-image: radial-gradient(rgb(12 113 130 / 0.12) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-  .brand-gradient { background: linear-gradient(135deg, #0d3e49 0%, #0c5c6b 45%, #0f7d78 78%, #18a673 130%); }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 }
 
@@ -185,7 +237,7 @@
 @media print {
   body { background: #fff; }
   .no-print { display: none !important; }
-  .print-area { box-shadow: none !important; border: none !important; }
+  .print-area { box-shadow: none !important; border: none !important; background: #fff !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,18 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ArrowLeft, Building2, ChevronRight, Eye, EyeOff, HeartPulse, KeyRound, Stethoscope, TriangleAlert, WandSparkles } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronRight, Eye, EyeOff, HeartPulse, KeyRound, ShieldCheck, Stethoscope, TriangleAlert, UserRoundPlus, WandSparkles } from 'lucide-react'
 import { Modal, Button, Field, Badge } from './ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useLang } from '../lib/i18n.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { DEMO_ACCOUNTS } from '../data/seed.js'
-import { cn } from '../lib/utils.js'
 
-const ROLE_TONE = {
-  patient: { icon: 'bg-brand-50 text-brand-700', ring: 'hover:border-brand-300 hover:bg-brand-50/40' },
-  doctor: { icon: 'bg-azure-50 text-azure-700', ring: 'hover:border-azure-300 hover:bg-azure-50/40' },
-  facility: { icon: 'bg-honey-50 text-honey-700', ring: 'hover:border-honey-300 hover:bg-honey-50/40' },
-}
+const ROLE_HOME = { patient: '/', doctor: '/doctor', facility: '/lab', assistant: '/assistant', admin: '/admin' }
 
 export function useRoles() {
   const { L } = useLang()
@@ -34,9 +29,22 @@ export function useRoles() {
     {
       id: 'facility', icon: Building2,
       title: L('Hospital or diagnostic centre', 'হাসপাতাল বা ডায়াগনস্টিক সেন্টার'),
-      desc: L('Send reports to patients and post test offers', 'রোগীকে রিপোর্ট পাঠান, টেস্টের অফার দিন'),
+      desc: L('Send reports, receive referrals, set test prices', 'রিপোর্ট পাঠান, রেফারেল নিন, পরীক্ষার দাম দিন'),
       idLabel: L('Facility ID', 'প্রতিষ্ঠানের আইডি'),
       placeholder: 'HS-30152',
+    },
+    {
+      id: 'assistant', icon: UserRoundPlus,
+      title: L('Doctor’s assistant', 'ডাক্তারের সহকারী'),
+      desc: L('Serial, new patients, pressure and weight', 'সিরিয়াল, নতুন রোগী, প্রেশার ও ওজন'),
+      idLabel: L('Assistant ID', 'সহকারী আইডি'),
+      placeholder: 'AS-10234',
+    },
+    {
+      id: 'admin', icon: ShieldCheck, hidden: true,
+      title: L('Platform admin', 'প্ল্যাটফর্ম অ্যাডমিন'),
+      idLabel: L('Admin ID', 'অ্যাডমিন আইডি'),
+      placeholder: 'AD-10001',
     },
   ]
 }
@@ -47,7 +55,7 @@ function AuthDialog({ sheet }) {
   const { toast } = useToast()
   const navigate = useNavigate()
   const roles = useRoles()
-  const allowed = sheet.roles ? roles.filter((r) => sheet.roles.includes(r.id)) : roles
+  const allowed = sheet.roles ? roles.filter((r) => sheet.roles.includes(r.id)) : roles.filter((r) => !r.hidden)
   const [role, setRole] = useState(allowed.length === 1 ? allowed[0].id : null)
   const [id, setId] = useState('')
   const [pw, setPw] = useState('')
@@ -73,6 +81,7 @@ function AuthDialog({ sheet }) {
         body: role === 'doctor' ? L('Your chamber queue is ready.', 'আপনার চেম্বারের সিরিয়াল প্রস্তুত।') : role === 'facility' ? L('2 samples are waiting for results.', '২টি নমুনার রিপোর্ট বাকি।') : null,
       })
       if (sheet.next) navigate(sheet.next)
+      else if (ROLE_HOME[role] && !sheet.roles) navigate(ROLE_HOME[role])
     }, 420)
   }
 
@@ -83,7 +92,7 @@ function AuthDialog({ sheet }) {
 
   const errorText = (() => {
     if (!error) return null
-    const who = { patient: L('patient', 'রোগীর'), doctor: L('doctor', 'ডাক্তারের'), facility: L('hospital', 'হাসপাতালের') }
+    const who = { patient: L('patient', 'রোগীর'), doctor: L('doctor', 'ডাক্তারের'), facility: L('hospital', 'হাসপাতালের'), assistant: L('doctor’s assistant', 'সহকারীর') }
     switch (error.error) {
       case 'empty-id':
         return L('Enter your ID first.', 'আগে আপনার আইডি লিখুন।')
@@ -111,17 +120,17 @@ function AuthDialog({ sheet }) {
               <img src="/brand/viora-mark.png" alt="" className="h-9" />
               <button onClick={closeLogin} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-ink-500 hover:bg-ink-100">{L('Not now', 'এখন না')}</button>
             </div>
-            <h2 className="mt-4 text-[22px] leading-tight font-extrabold tracking-tight text-ink-900">{L('Log in to Viora', 'ভায়োরায় লগইন করুন')}</h2>
+            <h2 className="mt-4 text-[22px] leading-tight font-bold tracking-tight text-ink-900">{L('Log in to Viora', 'ভায়োরায় লগইন করুন')}</h2>
             <p className="mt-1.5 text-[14.5px] text-ink-500">{reason || L('Who are you logging in as?', 'আপনি কে হিসেবে লগইন করবেন?')}</p>
             {reason && <p className="mt-3 text-[13px] font-semibold text-ink-700">{L('Choose your account type', 'অ্যাকাউন্টের ধরন বেছে নিন')}</p>}
             <div className="mt-4 space-y-2.5">
-              {allowed.map((r) => (
+              {allowed.map((r, i) => (
                 <button
                   key={r.id}
                   onClick={() => setRole(r.id)}
-                  className={cn('group flex w-full items-center gap-4 rounded-2xl border border-ink-150 bg-white p-4 text-left transition', ROLE_TONE[r.id].ring)}
+                  className="group flex w-full items-center gap-4 rounded-2xl p-4 text-left shadow-card transition-shadow duration-150 active:shadow-inset"
                 >
-                  <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', ROLE_TONE[r.id].icon)}>
+                  <span className={i % 2 ? 'chip chip--pink' : 'chip'}>
                     <r.icon className="size-6" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -132,7 +141,7 @@ function AuthDialog({ sheet }) {
                 </button>
               ))}
             </div>
-            <div className="mt-5 rounded-2xl bg-ink-50 px-4 py-3.5 text-[13.5px] text-ink-600">
+            <div className="mt-5 inset rounded-2xl px-4 py-3.5 text-[13.5px] text-ink-600">
               {L('New to Viora?', 'ভায়োরায় নতুন?')}{' '}
               <Link to="/register" onClick={closeLogin} className="font-bold text-brand-700 hover:underline">{L('Create your Health ID with NID', 'এনআইডি দিয়ে হেলথ আইডি খুলুন')}</Link>
               <span className="mx-1.5 text-ink-300">·</span>
@@ -150,11 +159,11 @@ function AuthDialog({ sheet }) {
               <button type="button" onClick={closeLogin} className="rounded-lg px-2 py-1 text-[13px] font-semibold text-ink-500 hover:bg-ink-100">{L('Close', 'বন্ধ')}</button>
             </div>
             <div className="mt-4 flex items-center gap-3">
-              <span className={cn('grid size-11 shrink-0 place-items-center rounded-2xl', ROLE_TONE[role].icon)}>
+              <span className="chip">
                 <current.icon className="size-[22px]" />
               </span>
               <div className="min-w-0">
-                <h2 className="text-[20px] leading-tight font-extrabold tracking-tight text-ink-900">{L('Log in as', 'লগইন:')} {current.title}</h2>
+                <h2 className="text-[20px] leading-tight font-bold tracking-tight text-ink-900">{L('Log in as', 'লগইন:')} {current.title}</h2>
                 {reason ? <p className="mt-0.5 text-[13.5px] text-ink-500">{reason}</p> : null}
               </div>
             </div>
@@ -193,7 +202,7 @@ function AuthDialog({ sheet }) {
             <Button type="submit" size="lg" block className="mt-5" loading={busy} icon={KeyRound}>{L('Log in', 'লগইন')}</Button>
 
             {demo && (
-              <div className="mt-4 rounded-2xl border border-dashed border-brand-300 bg-brand-50/60 p-3.5">
+              <div className="mt-4 inset p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <Badge tone="brand" size="xs">{L('Demo login', 'ডেমো লগইন')}</Badge>

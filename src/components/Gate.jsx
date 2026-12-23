@@ -7,7 +7,9 @@ import { Button, EmptyState } from './ui.jsx'
 const ROLE_NAME = {
   patient: { en: 'patient', bn: 'রোগী' },
   doctor: { en: 'doctor', bn: 'ডাক্তার' },
-  facility: { en: 'hospital / lab', bn: 'হাসপাতাল / ল্যাব' },
+  facility: { en: 'hospital or lab', bn: 'হাসপাতাল বা ল্যাব' },
+  assistant: { en: 'doctor’s assistant', bn: 'ডাক্তারের সহকারী' },
+  admin: { en: 'platform admin', bn: 'প্ল্যাটফর্ম অ্যাডমিন' },
 }
 
 // Wrap a page that needs a signed-in user of a given role. Guests see a short

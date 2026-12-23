@@ -10,7 +10,7 @@ const SESSION_KEY = 'viora.session'
 
 function readSession() {
   try {
-    // Demo deep link: ?demo=patient | doctor | facility signs in that demo account.
+    // Demo deep link: ?demo=patient | doctor | facility | assistant | admin signs in that demo account.
     const demo = new URLSearchParams(window.location.search).get('demo')
     if (DEMO_ACCOUNTS[demo]) {
       const s = { role: demo, id: DEMO_ACCOUNTS[demo].id, active: DEMO_ACCOUNTS[demo].id }
@@ -46,6 +46,8 @@ function findByRole(db, role, raw) {
   if (role === 'doctor') {
     return db.doctors.find((d) => d.id === text || d.id === `DR-${digits}` || d.bmdc === text || (digits.length === 5 && d.bmdc.endsWith(digits))) || null
   }
+  if (role === 'assistant') return db.assistants.find((a) => a.id === text || a.id === `AS-${digits}`) || null
+  if (role === 'admin') return db.admins.find((a) => a.id === text || a.id === `AD-${digits}`) || null
   return db.facilities.find((f) => f.id === text || f.id === `HS-${digits}`) || null
 }
 
@@ -53,7 +55,7 @@ export function checkLogin(db, role, rawId, password) {
   if (!String(rawId || '').trim()) return { ok: false, error: 'empty-id' }
   const account = findByRole(db, role, rawId)
   if (!account) {
-    const other = ['patient', 'doctor', 'facility'].find((r) => r !== role && findByRole(db, r, rawId))
+    const other = ['patient', 'doctor', 'facility', 'assistant'].find((r) => r !== role && findByRole(db, r, rawId))
     return { ok: false, error: other ? 'wrong-role' : 'not-found', otherRole: other }
   }
   if (account.managedBy) return { ok: false, error: 'managed' }
@@ -78,6 +80,14 @@ function resolveUser(db, session) {
   if (session.role === 'facility') {
     const facility = getFacility(db, session.id)
     return facility ? { role: 'facility', id: facility.id, key: userKey('facility', facility.id), facility, name: facility.name } : null
+  }
+  if (session.role === 'assistant') {
+    const assistant = db.assistants.find((a) => a.id === session.id)
+    return assistant ? { role: 'assistant', id: assistant.id, key: userKey('assistant', assistant.id), assistant, doctor: getDoctor(db, assistant.doctorId), name: assistant.name } : null
+  }
+  if (session.role === 'admin') {
+    const admin = db.admins.find((a) => a.id === session.id)
+    return admin ? { role: 'admin', id: admin.id, key: userKey('admin', admin.id), admin, name: admin.name } : null
   }
   return null
 }

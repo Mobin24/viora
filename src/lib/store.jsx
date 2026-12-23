@@ -15,16 +15,18 @@ function persist(db) {
   }
 }
 
-function readDb() {
+function readSaved() {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const db = JSON.parse(raw)
-      if (db && db.version === DB_VERSION) return db
-    }
+    const db = JSON.parse(localStorage.getItem(KEY))
+    return db?.version === DB_VERSION ? db : null
   } catch {
-    /* corrupted: re-seed below */
+    return null
   }
+}
+
+function readDb() {
+  const saved = readSaved()
+  if (saved) return saved
   const fresh = createSeed(Date.now())
   persist(fresh)
   return fresh
@@ -53,7 +55,9 @@ export function DataProvider({ children }) {
 
   // update((draft, now) => { ...mutate draft...; return result })
   const update = useCallback((mutator) => {
-    const draft = structuredClone(ref.current)
+    // Start from what is saved, not from memory: a background tab may not have
+    // heard about another tab's change yet, and must not overwrite it.
+    const draft = readSaved() || structuredClone(ref.current)
     const result = mutator(draft, Date.now())
     ref.current = draft
     persist(draft)

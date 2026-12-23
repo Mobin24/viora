@@ -402,6 +402,19 @@ export function checkMeds(snap, draft, i) {
       if (cond(/kidney/i)) alerts.push({ id: `ckd-${idx}`, level: 'block', index: idx, drug: m.drug, title: L(`${m.drug} with kidney disease${egfr ? ` (eGFR ${n(egfr.value)})` : ''}`, `কিডনি রোগে ${m.drug}${egfr ? ` (eGFR ${n(egfr.value)})` : ''}`), detail: L('NSAIDs can worsen kidney function, especially with an ARB or ACE inhibitor.', 'এনএসএআইডি কিডনির ক্ষতি বাড়াতে পারে, বিশেষ করে এআরবি বা এসিই ইনহিবিটরের সাথে।'), sources: egfr ? [egfr.recordId] : [] })
       else if (has('arb') || has('acei') || cond(/blood pressure/i)) alerts.push({ id: `nsaid-bp-${idx}`, level: 'warn', index: idx, drug: m.drug, title: L(`${m.drug} can raise blood pressure`, `${m.drug} রক্তচাপ বাড়াতে পারে`), detail: L('Patient has high blood pressure and takes an ARB; NSAIDs blunt its effect and strain the kidneys. Prefer paracetamol for a short course.', 'রোগীর উচ্চ রক্তচাপ আছে এবং এআরবি খাচ্ছেন; এনএসএআইডি এর কাজ কমায় ও কিডনিতে চাপ দেয়। অল্প দিনের জন্য প্যারাসিটামল ভালো।'), sources: snap.chronicSrc ? [snap.chronicSrc.id] : [] })
     }
+    if (info.cls.includes('antibiotic') && draft.findIndex((o) => hasClass(o.drug, 'antibiotic')) === idx) {
+      const since = addDays(snap.today, -90)
+      const recent = snap.medEvents.filter((e) => e.date >= since && hasClass(e.drug, 'antibiotic'))
+      const courses = [...new Map(recent.map((e) => [e.recordId, e])).values()]
+      if (courses.length >= 2) {
+        alerts.push({
+          id: `abx-${idx}`, level: 'warn', index: idx, drug: m.drug,
+          title: L(`${courses.length} antibiotic courses in the last 3 months`, `গত ৩ মাসে ${n(courses.length)} বার অ্যান্টিবায়োটিক খেয়েছেন`),
+          detail: `${courses.map((e) => `${e.drug} (${date(e.date, 'short')})`).join(', ')}. ${L('Repeated courses raise the risk of resistance. Is one needed now?', 'বারবার খেলে ওষুধ কাজ না করার ঝুঁকি বাড়ে। এখন কি সত্যিই দরকার?')}`,
+          sources: courses.map((e) => e.recordId),
+        })
+      }
+    }
     if (m.drug === 'Clarithromycin' && has('statin')) alerts.push({ id: `clari-${idx}`, level: 'warn', index: idx, drug: m.drug, title: L('Clarithromycin with a statin', 'স্ট্যাটিনের সাথে ক্ল্যারিথ্রোমাইসিন'), detail: L('Raises statin levels and the risk of muscle damage. Use azithromycin, or pause the statin during the course.', 'স্ট্যাটিনের মাত্রা ও মাংসপেশির ক্ষতির ঝুঁকি বাড়ায়। অ্যাজিথ্রোমাইসিন দিন, বা কোর্সের সময় স্ট্যাটিন বন্ধ রাখুন।'), sources: [] })
     if (info.cls.includes('steroid') && cond(/diabet/i)) alerts.push({ id: `steroid-${idx}`, level: 'warn', index: idx, drug: m.drug, title: L(`${m.drug} raises blood sugar`, `${m.drug} রক্তে শর্করা বাড়ায়`), detail: L('Patient is in the prediabetes/diabetes range. Keep the course short and check sugar.', 'রোগী প্রি-ডায়াবেটিস/ডায়াবেটিস পর্যায়ে। কোর্স ছোট রাখুন, সুগার দেখুন।'), sources: latest(snap, 'hba1c') ? [latest(snap, 'hba1c').recordId] : [] })
     if (info.cls.includes('decongestant') && cond(/blood pressure/i)) alerts.push({ id: `decong-${idx}`, level: 'warn', index: idx, drug: m.drug, title: L(`${m.drug} raises blood pressure`, `${m.drug} রক্তচাপ বাড়ায়`), detail: L('Avoid decongestants in uncontrolled hypertension.', 'অনিয়ন্ত্রিত উচ্চ রক্তচাপে ডিকনজেস্ট্যান্ট এড়িয়ে চলুন।'), sources: [] })

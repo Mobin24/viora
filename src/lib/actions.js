@@ -3,7 +3,7 @@
 // return a result for the caller.
 
 import { HOUR, MIN, isoDate } from './utils.js'
-import { getDoctor, getFacility, getPatient, getRecord, grantIsLive, userKey } from './selectors.js'
+import { getDoctor, getFacility, getPatient, getRecord, grantIsLive, isSelfAdded, rxCode, userKey } from './selectors.js'
 import { LAB_TESTS } from '../data/catalog.js'
 
 const T = (en, bn) => ({ en, bn })
@@ -35,11 +35,22 @@ export function cancelShare(db, shareId) {
   if (s && s.status === 'active') s.status = 'cancelled'
 }
 
+const MAX_TRIES = 5
+
 export function redeemShare(db, now, { patientId, code, doctorId }) {
   const patient = getPatient(db, patientId)
   if (!patient) return { ok: false, error: 'no-patient' }
+  // Five wrong codes lock this doctor out of this patient for 15 minutes.
+  const key = `${doctorId}:${patientId}`
+  const tries = db.codeAttempts[key]
+  if (tries?.until > now) return { ok: false, error: 'locked' }
   const candidates = db.shares.filter((s) => s.patientId === patientId && s.code === code)
-  if (!candidates.length) return { ok: false, error: 'wrong-code' }
+  if (!candidates.length) {
+    const count = (tries && !tries.until ? tries.count : 0) + 1
+    db.codeAttempts[key] = { count, until: count >= MAX_TRIES ? now + 15 * MIN : 0 }
+    return count >= MAX_TRIES ? { ok: false, error: 'locked' } : { ok: false, error: 'wrong-code', left: MAX_TRIES - count }
+  }
+  delete db.codeAttempts[key]
   const share = candidates[candidates.length - 1]
   if (share.status === 'used') return { ok: false, error: 'used' }
   if (share.status !== 'active') return { ok: false, error: 'cancelled' }
@@ -112,9 +123,11 @@ export function addRecord(db, now, record) {
   return r
 }
 
+// Patients can remove only what they added themselves. Doctor and lab records
+// stay; a patient can hide them or report a mistake instead.
 export function deleteRecord(db, now, id) {
   const index = db.records.findIndex((r) => r.id === id)
-  if (index < 0) return null
+  if (index < 0 || !isSelfAdded(db.records[index])) return null
   const [removed] = db.records.splice(index, 1)
   logAccess(db, now, removed.patientId, { kind: 'patient', id: removed.patientId }, 'deleted', { title: removed.title || null, recordType: removed.type })
   return { removed, index, logId: db.accessLog[db.accessLog.length - 1].id }
@@ -193,78 +206,9 @@ export function registerSample(db, now, { facilityId, patientId, tests }) {
 }
 
 // ---------------------------------------------------------------------------
-// Feed
-// ---------------------------------------------------------------------------
-export function toggleLike(db, postId, key) {
-  const p = db.posts.find((x) => x.id === postId)
-  if (!p) return
-  if (p.likedBy.includes(key)) p.likedBy = p.likedBy.filter((k) => k !== key)
-  else p.likedBy.push(key)
-}
-
-export function addComment(db, now, postId, author, text) {
-  const p = db.posts.find((x) => x.id === postId)
-  if (!p) return
-  p.comments.push({ id: rid('cm'), author, text, at: iso(now) })
-  if (p.author.kind !== 'viora' && !(p.author.kind === author.kind && p.author.id === author.id)) {
-    notify(db, now, userKey(p.author.kind, p.author.id), {
-      icon: 'comment', title: T('New comment on your post', 'আপনার পোস্টে নতুন মন্তব্য'), body: { en: text, bn: text }, link: '/',
-    })
-  }
-}
-
-export function createPost(db, now, { author, text, image = null, kind = 'post', offerId = null, tags = [] }) {
-  const post = { id: rid('p'), author, at: iso(now), kind, text, image, offerId, tags, likes: 0, likedBy: [], reposts: 0, comments: [] }
-  db.posts.push(post)
-  return post
-}
-
-export function deletePost(db, postId) {
-  db.posts = db.posts.filter((p) => p.id !== postId)
-  for (const c of db.campaigns) if (c.postId === postId) c.status = 'ended'
-}
-
-export function toggleSave(db, key, postId) {
-  const list = db.saved[key] || (db.saved[key] = [])
-  const i = list.indexOf(postId)
-  if (i >= 0) list.splice(i, 1)
-  else list.push(postId)
-}
-
-export function repost(db, postId) {
-  const p = db.posts.find((x) => x.id === postId)
-  if (p) p.reposts += 1
-}
-
-export function toggleFollow(db, key, targetKey) {
-  const list = db.follows[key] || (db.follows[key] = [])
-  const i = list.indexOf(targetKey)
-  if (i >= 0) list.splice(i, 1)
-  else list.push(targetKey)
-}
-
-export function addReview(db, now, { target, patientId, rating, text, share }) {
-  const patient = getPatient(db, patientId)
-  const verified = db.records.some((r) => r.patientId === patientId && (target.kind === 'doctor' ? r.doctorId === target.id : r.facilityId === target.id))
-  const [first, ...rest] = patient.name.en.split(' ')
-  const [firstBn, ...restBn] = patient.name.bn.split(' ')
-  const review = {
-    id: rid('rv'), target, patientId, rating, text: { en: text, bn: text }, at: iso(now), verified, added: true,
-    name: { en: `${first} ${rest.length ? rest[rest.length - 1][0] + '.' : ''}`.trim(), bn: `${firstBn} ${restBn.length ? [...restBn[restBn.length - 1]][0] + '.' : ''}`.trim() },
-  }
-  db.reviews.push(review)
-  if (share) createPost(db, now, { author: { kind: 'patient', id: patientId }, text: { en: text, bn: text }, kind: 'review', tags: [] }).reviewId = review.id
-  notify(db, now, userKey(target.kind, target.id), {
-    icon: 'review', title: T(`New ${rating}★ review from ${review.name.en}`, `${review.name.bn} ${rating}★ রিভিউ দিয়েছেন`), body: { en: `“${text}”`, bn: `“${text}”` },
-    link: target.kind === 'doctor' ? `/doctor/${target.id}` : `/facility/${target.id}`,
-  })
-  return review
-}
-
-// ---------------------------------------------------------------------------
 // Bookings
 // ---------------------------------------------------------------------------
-export function bookAppointment(db, now, { patientId, doctorId = null, facilityId = null, offerId = null, date, time, reason }) {
+export function bookAppointment(db, now, { patientId, doctorId = null, facilityId = null, date, time, reason }) {
   const patient = getPatient(db, patientId)
   let serial = null
   if (doctorId) {
@@ -275,12 +219,8 @@ export function bookAppointment(db, now, { patientId, doctorId = null, facilityI
       q.items.push({ serial, name: patient.name, age: new Date(now).getFullYear() - Number(patient.dob.slice(0, 4)), sex: patient.sex, reason, status: 'waiting', patientId, booked: time })
     }
   }
-  const appt = { id: rid('ap'), patientId, kind: doctorId ? 'doctor' : 'test', doctorId, facilityId, offerId, date, time, serial, reason, status: 'booked', createdAt: iso(now) }
+  const appt = { id: rid('ap'), patientId, kind: doctorId ? 'doctor' : 'test', doctorId, facilityId, date, time, serial, reason, status: 'booked', createdAt: iso(now) }
   db.appointments.push(appt)
-  if (offerId) {
-    const o = db.offers.find((x) => x.id === offerId)
-    if (o) o.bookings += 1
-  }
   const to = doctorId ? userKey('doctor', doctorId) : userKey('facility', facilityId)
   notify(db, now, to, {
     icon: 'booking',
@@ -309,44 +249,6 @@ export function callNext(db, doctorId) {
     q.serving = next.serial
   }
   return next || null
-}
-
-// ---------------------------------------------------------------------------
-// Offers & ads
-// ---------------------------------------------------------------------------
-export function createOffer(db, now, { facilityId, offer, text, boost }) {
-  const o = { ...offer, id: rid('off'), facilityId, createdAt: iso(now), bookings: 0, views: 0, status: 'active' }
-  db.offers.push(o)
-  const post = createPost(db, now, { author: { kind: 'facility', id: facilityId }, text, kind: 'offer', offerId: o.id, tags: offer.tags || ['tests'] })
-  if (boost) createCampaign(db, now, { owner: { kind: 'facility', id: facilityId }, postId: post.id, ...boost, headline: offer.title })
-  return o
-}
-
-export function endOffer(db, offerId) {
-  const o = db.offers.find((x) => x.id === offerId)
-  if (o) o.status = 'ended'
-}
-
-export function createCampaign(db, now, { owner, postId, headline, budget, days, areas, radiusKm, interests, cta }) {
-  const c = { id: rid('camp'), owner, postId, headline, budget, days, startAt: iso(now), areas, radiusKm, interests, cta, status: 'active' }
-  db.campaigns.push(c)
-  const p = db.posts.find((x) => x.id === postId)
-  if (p) p.sponsored = c.id
-  return c
-}
-
-export function setCampaignStatus(db, now, id, status) {
-  const c = db.campaigns.find((x) => x.id === id)
-  if (!c) return
-  if (status === 'paused') c.pausedAt = iso(now)
-  if (status === 'active' && c.pausedAt) {
-    const pausedFor = now - new Date(c.pausedAt).getTime()
-    c.startAt = iso(new Date(c.startAt).getTime() + pausedFor)
-    c.pausedAt = null
-  }
-  c.status = status
-  const p = db.posts.find((x) => x.id === c.postId)
-  if (p) p.sponsored = status === 'ended' ? null : c.id
 }
 
 // ---------------------------------------------------------------------------
@@ -418,7 +320,7 @@ export function registerProfessional(db, now, data) {
       title: { en: 'Consultant', bn: 'কনসালট্যান্ট' }, degrees: data.degrees || 'MBBS', facilityId: data.facilityId,
       chambers: [{ facilityId: data.facilityId, days: [6, 0, 1, 2, 3, 4], from: '17:00', to: '21:00', room: '—' }],
       fee: { new: Number(data.fee) || 800, followUp: Math.round((Number(data.fee) || 800) * 0.6) }, experience: Number(data.experience) || 1,
-      languages: ['Bangla', 'English'], bio: { en: '', bn: '' }, interests: ['general'], rating: { avg: 0, count: 0 }, followers: 0, isNew: true,
+      languages: ['Bangla', 'English'], bio: { en: '', bn: '' }, interests: ['general'], isNew: true, password: data.password,
     })
     return { kind: 'doctor', id }
   }
@@ -429,7 +331,176 @@ export function registerProfessional(db, now, data) {
     id, type: data.type, short: (words[0][0] + (words[1]?.[0] || words[0][1] || '')).toUpperCase(), color: '#0c7182', name: data.name,
     area: data.area, lat: data.lat, lng: data.lng, address: data.address, phone: data.phone, hours: { open: '08:00', close: '22:00' },
     established: new Date(now).getFullYear(), cover: '/images/photos/lab-sample.jpg', tagline: { en: '', bn: '' }, about: { en: '', bn: '' },
-    services: [], tests: { cbc: 400, rbs: 150, lipid: 1400 }, rating: { avg: 0, count: 0 }, followers: 0, isNew: true, license: data.license,
+    services: [], tests: { cbc: 400, rbs: 150, lipid: 1400 }, isNew: true, license: data.license, password: data.password,
   })
   return { kind: 'facility', id }
+}
+
+// ---------------------------------------------------------------------------
+// SMS (demo): messages show up on the on-screen phone instead of a real SIM
+// ---------------------------------------------------------------------------
+export function sendSms(db, now, { phone, text, signup = false }) {
+  const sms = { id: rid('sms'), phone, text, signup, at: iso(now) }
+  db.sms.push(sms)
+  if (db.sms.length > 30) db.sms.shift()
+  return sms
+}
+
+export function sendOtp(db, now, phone) {
+  const code = String(100000 + Math.floor(Math.random() * 900000))
+  sendSms(db, now, { phone, signup: true, text: T(`Viora: your code is ${code}. Never tell it to anyone who calls you.`, `ভায়োরা: আপনার কোড ${code}। ফোন করে কেউ চাইলে বলবেন না।`) })
+  return code
+}
+
+// ---------------------------------------------------------------------------
+// Patient control: hide a record, report a mistake
+// ---------------------------------------------------------------------------
+export function setHidden(db, now, recordId, hidden) {
+  const r = getRecord(db, recordId)
+  if (!r) return
+  r.hidden = hidden
+  logAccess(db, now, r.patientId, { kind: 'patient', id: r.patientId }, hidden ? 'hidden' : 'unhidden', { recordId })
+}
+
+export function reportMistake(db, now, { recordId, text }) {
+  const r = getRecord(db, recordId)
+  const to = r.doctorId && r.type === 'prescription' ? { kind: 'doctor', id: r.doctorId } : r.facilityId ? { kind: 'facility', id: r.facilityId } : r.doctorId ? { kind: 'doctor', id: r.doctorId } : null
+  const c = { id: rid('cor'), patientId: r.patientId, recordId, to, text, at: iso(now), status: 'open', reply: null }
+  db.corrections.push(c)
+  if (to) {
+    const p = getPatient(db, r.patientId)
+    notify(db, now, userKey(to.kind, to.id), {
+      icon: 'request', title: T(`${p.name.en} reported a mistake`, `${p.name.bn} একটি ভুল জানিয়েছেন`), body: { en: text, bn: text }, link: to.kind === 'doctor' ? '/prescriptions?tab=mistakes' : '/lab',
+    })
+  }
+  return c
+}
+
+export function resolveMistake(db, now, id, { status, reply }) {
+  const c = db.corrections.find((x) => x.id === id)
+  if (!c) return
+  Object.assign(c, { status, reply: reply || null, resolvedAt: iso(now) })
+  const p = getPatient(db, c.patientId)
+  notify(db, now, userKey('patient', p.managedBy || p.id), {
+    icon: status === 'fixed' ? 'rx' : 'system',
+    title: status === 'fixed' ? T('Your correction was accepted', 'আপনার সংশোধন গ্রহণ করা হয়েছে') : T('Your correction was reviewed: no change needed', 'আপনার সংশোধন দেখা হয়েছে: পরিবর্তন লাগবে না'),
+    body: reply ? { en: reply, bn: reply } : null, link: `/records/${c.recordId}`,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Emergency access: a written reason opens only the life-saving facts
+// ---------------------------------------------------------------------------
+export function openEmergency(db, now, { doctorId, patientId, reason }) {
+  const e = { id: rid('em'), doctorId, patientId, reason, at: iso(now), review: 'pending' }
+  db.emergencies.push(e)
+  const doctor = getDoctor(db, doctorId)
+  const p = getPatient(db, patientId)
+  logAccess(db, now, patientId, { kind: 'doctor', id: doctorId }, 'emergency', { reason })
+  notify(db, now, userKey('patient', p.managedBy || p.id), {
+    icon: 'lock', title: T(`${doctor.name.en} used emergency access`, `${doctor.name.bn} জরুরি অ্যাক্সেস ব্যবহার করেছেন`),
+    body: T(`Reason: ${reason}. An admin will review it.`, `কারণ: ${reason}। অ্যাডমিন যাচাই করবেন।`), link: '/share',
+  })
+  const contact = p.emergency?.phone || p.phone
+  if (contact) sendSms(db, now, { phone: contact, text: T(`Viora: ${doctor.name.en} opened the emergency card of ${p.name.en}.`, `ভায়োরা: ${doctor.name.bn} ${p.name.bn}-এর জরুরি কার্ড খুলেছেন।`) })
+  return e
+}
+
+export function reviewEmergency(db, now, id, review) {
+  const e = db.emergencies.find((x) => x.id === id)
+  if (e) Object.assign(e, { review, reviewedAt: iso(now) })
+}
+
+// ---------------------------------------------------------------------------
+// Referrals: hospital A to hospital B, tracked until the patient is seen
+// ---------------------------------------------------------------------------
+export function createReferral(db, now, { patientId, fromDoctorId, toFacilityId, reason }) {
+  const doctor = getDoctor(db, fromDoctorId)
+  const to = getFacility(db, toFacilityId)
+  const p = getPatient(db, patientId)
+  const id = `RF-${Math.max(2040, ...db.referrals.map((r) => Number(r.id.slice(3)) || 0)) + 1}`
+  const ref = { id, patientId, fromDoctorId, fromFacilityId: doctor.facilityId, toFacilityId, reason: { en: reason, bn: reason }, status: 'sent', steps: [{ status: 'sent', at: iso(now) }] }
+  db.referrals.push(ref)
+  notify(db, now, userKey('patient', p.managedBy || p.id), { icon: 'booking', title: T(`Referred to ${to.name.en}`, `${to.name.bn}-এ রেফার করা হয়েছে`), body: ref.reason, link: '/referrals' })
+  notify(db, now, userKey('facility', toFacilityId), { icon: 'booking', title: T(`New referral ${id}`, `নতুন রেফারেল ${id}`), body: T(`From ${doctor.name.en}`, `${doctor.name.bn} পাঠিয়েছেন`), link: '/lab?tab=referrals' })
+  return ref
+}
+
+export function moveReferral(db, now, id, status) {
+  const r = db.referrals.find((x) => x.id === id)
+  if (!r) return
+  r.status = status
+  r.steps.push({ status, at: iso(now) })
+  const p = getPatient(db, r.patientId)
+  const to = getFacility(db, r.toFacilityId)
+  const word = { accepted: T('accepted the referral', 'রেফারেল গ্রহণ করেছে'), arrived: T('marked the patient as arrived', 'রোগী পৌঁছেছেন বলে জানিয়েছে'), done: T('has seen the patient', 'রোগী দেখেছে') }[status]
+  const msg = { icon: 'booking', title: T(`${to.name.en} ${word.en}`, `${to.name.bn} ${word.bn}`), body: T(`Referral ${id}: ${p.name.en}`, `রেফারেল ${id}: ${p.name.bn}`) }
+  notify(db, now, userKey('doctor', r.fromDoctorId), { ...msg, link: '/prescriptions?tab=referrals' })
+  notify(db, now, userKey('patient', p.managedBy || p.id), { ...msg, link: '/referrals' })
+}
+
+// ---------------------------------------------------------------------------
+// Pharmacy: mark a genuine prescription as dispensed (once)
+// ---------------------------------------------------------------------------
+export function dispense(db, now, recordId, pharmacy) {
+  const r = getRecord(db, recordId)
+  if (!r || r.dispensed) return false
+  r.dispensed = { at: iso(now), pharmacy }
+  const p = getPatient(db, r.patientId)
+  notify(db, now, userKey('patient', p.managedBy || p.id), { icon: 'rx', title: T('Medicines given by the pharmacy', 'ফার্মেসি ওষুধ দিয়েছে'), body: T(`${pharmacy} · ${rxCode(r)}`, `${pharmacy} · ${rxCode(r)}`), link: `/records/${r.id}` })
+  return true
+}
+
+// ---------------------------------------------------------------------------
+// Chamber assistant
+// ---------------------------------------------------------------------------
+export function addToQueue(db, now, { doctorId, patient = null, walkIn = null, reason }) {
+  const today = isoDate(now)
+  if (!db.queue[doctorId] || db.queue[doctorId].date !== today) db.queue[doctorId] = { date: today, serving: 0, items: [] }
+  const q = db.queue[doctorId]
+  const serial = Math.max(0, ...q.items.map((i) => i.serial)) + 1
+  const at = new Date(now)
+  const item = {
+    serial, name: patient ? patient.name : walkIn.name, age: patient ? new Date(now).getFullYear() - Number(patient.dob.slice(0, 4)) : walkIn.age, sex: patient ? patient.sex : walkIn.sex,
+    reason: { en: reason || 'Consultation', bn: reason || 'পরামর্শ' }, status: 'waiting', patientId: patient?.id || null,
+    booked: `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`,
+  }
+  q.items.push(item)
+  return item
+}
+
+export function saveVitals(db, doctorId, serial, vitals) {
+  const item = db.queue[doctorId]?.items.find((i) => i.serial === serial)
+  if (item) item.vitals = vitals
+}
+
+// ---------------------------------------------------------------------------
+// Admin: professional accounts open only after approval
+// ---------------------------------------------------------------------------
+export function applyProfessional(db, now, data) {
+  const app = { ...data, id: `app-${String(now).slice(-6)}`, at: iso(now), status: 'pending' }
+  db.applications.push(app)
+  for (const a of db.admins) notify(db, now, userKey('admin', a.id), { icon: 'request', title: T(`New application: ${data.name.en}`, `নতুন আবেদন: ${data.name.bn}`), body: null, link: '/admin' })
+  return app
+}
+
+export function decideApplication(db, now, id, ok) {
+  const app = db.applications.find((x) => x.id === id)
+  if (!app || app.status !== 'pending') return null
+  app.status = ok ? 'approved' : 'rejected'
+  app.decidedAt = iso(now)
+  if (ok) app.accountId = registerProfessional(db, now, app).id
+  return app
+}
+
+export function setTestPrice(db, facilityId, testKey, { price, off }) {
+  const f = getFacility(db, facilityId)
+  if (!f) return
+  if (price == null) {
+    delete f.tests[testKey]
+    if (f.offerPct) delete f.offerPct[testKey]
+    return
+  }
+  f.tests[testKey] = price
+  f.offerPct = { ...f.offerPct, [testKey]: off || 0 }
 }

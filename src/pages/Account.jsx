@@ -1,22 +1,22 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
 import {
-  Bell, CalendarCheck, FileText, FlaskConical, KeyRound, Lock, BellRing, Megaphone, Info, CheckCheck, IdCard, Smartphone, ShieldCheck,
-  CircleCheck, Copy, Siren, Phone, Droplet, TriangleAlert, Pill, Users, Languages, RotateCcw, LogOut, Type, ChevronRight, Stethoscope, Building2, Printer, X,
+  Bell, CalendarCheck, FileText, FlaskConical, KeyRound, Lock, BellRing, Info, CheckCheck, IdCard, Smartphone, ShieldCheck,
+  CircleCheck, Copy, Siren, Phone, Droplet, TriangleAlert, Pill, Users, Languages, RotateCcw, LogOut, Type, ChevronRight, Printer, Send, FileJson, Download, X,
 } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
-import { PostCard } from '../components/feed.jsx'
-import { Avatar, Badge, Button, EmptyState, Field, InfoNote, PageHeader, SectionTitle, Segmented, Switch } from '../components/ui.jsx'
+import { ActorAvatar, Avatar, Badge, Button, EmptyState, Field, InfoNote, PageHeader, SectionTitle, Segmented, Switch } from '../components/ui.jsx'
 import { Logo } from '../components/Logo.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useData } from '../lib/store.jsx'
 import { useLang } from '../lib/i18n.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { useDocumentTitle, useNow } from '../lib/hooks.js'
-import { getDoctor, getFacility, getPatient, notificationsFor, specialtyLabel, facilityTypeLabel } from '../lib/selectors.js'
-import { cancelAppointment, markAllRead, markRead, registerPatient, registerProfessional } from '../lib/actions.js'
+import { actorInfo, getDoctor, getFacility, getPatient, notificationsFor, specialtyLabel, facilityTypeLabel } from '../lib/selectors.js'
+import { cancelAppointment, applyProfessional, markAllRead, markRead, registerPatient, sendOtp } from '../lib/actions.js'
 import { snapshotWithDb } from '../lib/ai.js'
+import { downloadJson, toFhirBundle } from '../lib/fhir.js'
 import { AREAS, HOME_LOCATION, SPECIALTIES, TIMINGS } from '../data/catalog.js'
 import { cn, copyText, digitsOnly } from '../lib/utils.js'
 import { patientAge } from '../lib/format.js'
@@ -24,8 +24,8 @@ import { patientAge } from '../lib/format.js'
 // ---------------------------------------------------------------------------
 // /notifications
 // ---------------------------------------------------------------------------
-const N_ICON = { booking: CalendarCheck, reminder: Bell, rx: FileText, lab: FlaskConical, access: KeyRound, request: BellRing, lock: Lock, offer: Megaphone, system: Info }
-const N_TONE = { booking: 'bg-mint-100 text-mint-700', reminder: 'bg-honey-100 text-honey-700', rx: 'bg-azure-100 text-azure-700', lab: 'bg-honey-100 text-honey-700', access: 'bg-brand-100 text-brand-700', request: 'bg-iris-100 text-iris-700', lock: 'bg-alert-100 text-alert-700', offer: 'bg-coral-100 text-coral-700', system: 'bg-ink-100 text-ink-700' }
+const N_ICON = { booking: CalendarCheck, reminder: Bell, rx: FileText, lab: FlaskConical, access: KeyRound, request: BellRing, lock: Lock, system: Info }
+const N_TONE = { booking: 'bg-mint-100 text-mint-700', reminder: 'bg-honey-100 text-honey-700', rx: 'bg-azure-100 text-azure-700', lab: 'bg-honey-100 text-honey-700', access: 'bg-brand-100 text-brand-700', request: 'bg-iris-100 text-iris-700', lock: 'bg-alert-100 text-alert-700', system: 'bg-ink-100 text-ink-700' }
 
 export function NotificationsPage() {
   return <Gate><Notifications /></Gate>
@@ -52,7 +52,7 @@ function Notifications() {
                 <li key={x.id}>
                   <button
                     onClick={() => { update((d) => markRead(d, x.id)); if (x.link) navigate(x.link) }}
-                    className={cn('flex w-full gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50', !x.read && 'bg-brand-50/50')}
+                    className={cn('flex w-full gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50', !x.read && 'shadow-inset')}
                   >
                     <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', N_TONE[x.icon] || N_TONE.system)}><Icon className="size-[18px]" /></span>
                     <div className="min-w-0 flex-1">
@@ -68,23 +68,6 @@ function Notifications() {
           </ul>
         )}
       </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// /post/:id
-// ---------------------------------------------------------------------------
-export function PostPage() {
-  const { id } = useParams()
-  const { db } = useData()
-  const { L } = useLang()
-  const post = db.posts.find((p) => p.id === id)
-  useDocumentTitle(L('Post', 'পোস্ট'))
-  return (
-    <div className="mx-auto max-w-[640px] px-0 pt-4 pb-16 sm:px-4 lg:pt-6">
-      <div className="px-3 sm:px-0"><PageHeader back="/" title={L('Post', 'পোস্ট')} /></div>
-      <div className="mt-4">{post ? <PostCard post={post} /> : <div className="card"><EmptyState title={L('This post was removed', 'পোস্টটি সরানো হয়েছে')} action={<Button to="/">{L('Go to feed', 'ফিডে যান')}</Button>} /></div>}</div>
     </div>
   )
 }
@@ -119,6 +102,7 @@ function RegisterPatient() {
   const [step, setStep] = useState(0)
   const [f, setF] = useState({ nid: '', dob: '', phone: '', otp: '', nameEn: '', nameBn: '', sex: 'M', blood: '', area: 'mirpur', password: '', password2: '' })
   const [checking, setChecking] = useState(false)
+  const [code, setCode] = useState(null)
   const [created, setCreated] = useState(null)
   const set = (patch) => setF((d) => ({ ...d, ...patch }))
   const nidOk = [10, 13, 17].includes(f.nid.length)
@@ -133,7 +117,7 @@ function RegisterPatient() {
       setStep(1)
     }, 900)
   }
-  const sendOtp = () => { toast(L('Code sent by SMS', 'এসএমএসে কোড পাঠানো হয়েছে'), { tone: 'info', body: L('Demo code: 123456', 'ডেমো কোড: ১২৩৪৫৬') }); set({ otp: '' }); setStep(2) }
+  const sendCode = () => { setCode(update((d, at) => sendOtp(d, at, f.phone))); set({ otp: '' }); setStep(2) }
   const create = () => {
     const p = update((d, at) => registerPatient(d, at, {
       nid: f.nid, phone: f.phone, password: f.password, name: { en: f.nameEn, bn: f.nameBn || f.nameEn }, sex: f.sex, dob: f.dob, blood: f.blood || null, area: f.area,
@@ -146,14 +130,14 @@ function RegisterPatient() {
     return (
       <div className="mx-auto max-w-md px-4 py-10">
         <div className="card overflow-hidden text-center">
-          <div className="brand-gradient px-6 py-8 text-white">
-            <CircleCheck className="mx-auto size-12" />
-            <p className="mt-3 text-[13px] font-semibold tracking-wide text-white/80 uppercase">{L('Your lifelong Health ID', 'আপনার আজীবন হেলথ আইডি')}</p>
-            <p className="mt-1 font-mono text-[30px] font-extrabold tracking-wider">{created.id}</p>
-            <p className="text-[14px] text-white/85">{t(created.name)}</p>
+          <div className="px-6 pt-8">
+            <CircleCheck className="mx-auto size-12 text-mint-600" />
+            <p className="mt-3 text-[13px] font-semibold text-ink-500">{L('Your lifelong Health ID', 'আপনার আজীবন হেলথ আইডি')}</p>
+            <p className="mt-1 font-mono text-[30px] font-bold tracking-wider">{created.id}</p>
+            <p className="text-[14px] text-ink-600">{t(created.name)}</p>
           </div>
           <div className="space-y-4 p-6">
-            <div className="mx-auto w-fit rounded-2xl border border-ink-150 p-3"><QRCodeSVG value={`https://viora.health/id/${created.id}`} size={132} fgColor="#0b2b33" /></div>
+            <div className="mx-auto w-fit inset rounded-2xl p-3"><QRCodeSVG value={`viora:${created.id}`} size={132} fgColor="#0b2b33" /></div>
             <p className="text-[13.5px] text-ink-600">{L('This ID stays the same for life, across every doctor, hospital and lab. Doctors see your records only when you give them a code.', 'এই আইডি আজীবন একই থাকবে, সব ডাক্তার, হাসপাতাল ও ল্যাবে। আপনি কোড দিলেই কেবল ডাক্তার রেকর্ড দেখবেন।')}</p>
             <div className="flex gap-2">
               <Button variant="secondary" block icon={Copy} onClick={async () => { await copyText(created.id); toast(L('ID copied', 'আইডি কপি হয়েছে')) }}>{L('Copy ID', 'আইডি কপি')}</Button>
@@ -169,7 +153,7 @@ function RegisterPatient() {
     <div className="mx-auto max-w-md px-4 pt-6 pb-16">
       <div className="mb-6 flex justify-center"><Logo /></div>
       <div className="card p-5 sm:p-6">
-        <h1 className="text-[21px] font-extrabold text-ink-900">{L('Create your Health ID', 'আপনার হেলথ আইডি তৈরি করুন')}</h1>
+        <h1 className="text-[21px] font-bold text-ink-900">{L('Create your Health ID', 'আপনার হেলথ আইডি তৈরি করুন')}</h1>
         <p className="mt-1 mb-5 text-[14px] text-ink-500">{L('One ID for your whole medical history.', 'পুরো চিকিৎসা ইতিহাসের জন্য একটি আইডি।')}</p>
         <Steps step={step} labels={[L('NID', 'এনআইডি'), L('Phone', 'ফোন'), L('Verify', 'যাচাই'), L('Profile', 'প্রোফাইল')]} />
 
@@ -185,9 +169,9 @@ function RegisterPatient() {
         )}
         {step === 1 && (
           <div className="space-y-4">
-            <InfoNote icon={ShieldCheck} tone="mint">{L(`NID matched: ${f.nameEn}`, `এনআইডি মিলেছে: ${f.nameBn}`)}</InfoNote>
+            <InfoNote icon={ShieldCheck} tone="mint">{L(`Demo NID check passed. You can change the name later.`, `ডেমো এনআইডি যাচাই হয়েছে। পরে নাম বদলাতে পারবেন।`)}</InfoNote>
             <Field label={L('Mobile number', 'মোবাইল নম্বর')}><input className="field font-mono text-[16px]" inputMode="tel" value={digits(f.phone)} onChange={(e) => set({ phone: digitsOnly(e.target.value).slice(0, 11) })} placeholder="01XXXXXXXXX" /></Field>
-            <Button block size="lg" icon={Smartphone} disabled={!/^01\d{9}$/.test(f.phone)} onClick={sendOtp}>{L('Send code', 'কোড পাঠান')}</Button>
+            <Button block size="lg" icon={Smartphone} disabled={!/^01\d{9}$/.test(f.phone)} onClick={sendCode}>{L('Send code', 'কোড পাঠান')}</Button>
           </div>
         )}
         {step === 2 && (
@@ -195,9 +179,9 @@ function RegisterPatient() {
             <Field label={L(`Code sent to ${f.phone}`, `${digits(f.phone)}-এ পাঠানো কোড`)}>
               <input className="field text-center font-mono text-[26px] font-bold tracking-[0.5em]" inputMode="numeric" maxLength={6} value={digits(f.otp)} onChange={(e) => set({ otp: digitsOnly(e.target.value).slice(0, 6) })} placeholder="••••••" autoComplete="one-time-code" />
             </Field>
-            {f.otp.length === 6 && f.otp !== '123456' && <p className="text-[13px] text-alert-600">{L('Wrong code. Demo code is 123456.', 'ভুল কোড। ডেমো কোড ১২৩৪৫৬।')}</p>}
-            <Button block size="lg" disabled={f.otp !== '123456'} onClick={() => setStep(3)}>{L('Verify', 'যাচাই করুন')}</Button>
-            <button className="block w-full text-center text-[13px] font-semibold text-brand-700" onClick={() => set({ otp: '123456' })}>{L('Fill demo code', 'ডেমো কোড দিন')}</button>
+            {f.otp.length === 6 && f.otp !== code && <p className="text-[13.5px] font-semibold text-alert-700">{L('Wrong code. Check the SMS again.', 'ভুল কোড। এসএমএস আবার দেখুন।')}</p>}
+            <Button block size="lg" disabled={f.otp !== code} onClick={() => setStep(3)}>{L('Verify', 'যাচাই করুন')}</Button>
+            <Button variant="ghost" block onClick={sendCode}>{L('Send again', 'আবার পাঠান')}</Button>
           </div>
         )}
         {step === 3 && (
@@ -232,36 +216,30 @@ function RegisterPro() {
   useDocumentTitle(L('Join as a professional', 'পেশাদার হিসেবে যোগ দিন'))
   const [kind, setKind] = useState('doctor')
   const [f, setF] = useState({ nameEn: '', nameBn: '', license: '', specialty: 'medicine', degrees: 'MBBS', facilityId: 'HS-30011', fee: '800', type: 'diagnostic', phone: '', area: 'mirpur', password: '' })
-  const [stage, setStage] = useState('form')
   const [created, setCreated] = useState(null)
   const set = (patch) => setF((d) => ({ ...d, ...patch }))
   const ok = f.nameEn.trim() && f.license.trim() && f.password.length >= 6
 
   const submit = () => {
-    setStage('checking')
-    setTimeout(() => {
-      const res = update((d, at) => {
-        const r = registerProfessional(d, at, kind === 'doctor'
-          ? { kind, name: { en: f.nameEn, bn: f.nameBn || f.nameEn }, license: f.license, specialty: f.specialty, degrees: f.degrees, facilityId: f.facilityId, fee: f.fee }
-          : { kind, name: { en: f.nameEn, bn: f.nameBn || f.nameEn }, license: f.license, type: f.type, phone: f.phone, area: f.area, lat: HOME_LOCATION.lat + 0.004, lng: HOME_LOCATION.lng - 0.003, address: { en: `${AREAS.find((a) => a.id === f.area)?.en}, Dhaka`, bn: `${AREAS.find((a) => a.id === f.area)?.bn}, ঢাকা` } })
-        const acct = (r.kind === 'doctor' ? d.doctors : d.facilities).find((x) => x.id === r.id)
-        acct.password = f.password
-        return r
-      })
-      setCreated(res)
-      setStage('done')
-    }, 1400)
+    const area = AREAS.find((a) => a.id === f.area)
+    const name = { en: f.nameEn.trim(), bn: f.nameBn.trim() || f.nameEn.trim() }
+    setCreated(update((d, at) => applyProfessional(d, at, kind === 'doctor'
+      ? { kind, name, license: f.license.trim(), password: f.password, specialty: f.specialty, degrees: f.degrees, facilityId: f.facilityId, fee: f.fee }
+      : { kind, name, license: f.license.trim(), password: f.password, type: f.type, phone: f.phone, area: f.area, lat: HOME_LOCATION.lat + 0.004, lng: HOME_LOCATION.lng - 0.003, address: { en: `${area.en}, Dhaka`, bn: `${area.bn}, ঢাকা` } })))
   }
 
-  if (stage === 'done') {
+  if (created) {
+    const app = db.applications.find((x) => x.id === created.id)
+    const approved = app?.status === 'approved'
     return (
       <div className="mx-auto max-w-md px-4 py-12">
-        <div className="card p-6 text-center">
-          <CircleCheck className="mx-auto size-14 text-mint-600" />
-          <h1 className="mt-3 text-[20px] font-extrabold text-ink-900">{kind === 'doctor' ? L('BMDC number verified', 'বিএমডিসি নম্বর যাচাই হয়েছে') : L('Licence verified', 'লাইসেন্স যাচাই হয়েছে')}</h1>
-          <p className="mt-1 text-[14px] text-ink-500">{L('Your Viora ID', 'আপনার ভায়োরা আইডি')}: <b className="font-mono text-ink-900">{created.id}</b></p>
-          <p className="mt-2 text-[12.5px] text-ink-400">{L('In the demo, approval is instant.', 'ডেমোতে অনুমোদন সাথে সাথে।')}</p>
-          <Button block size="lg" className="mt-5" onClick={() => { loginAs(created.kind, created.id); navigate(created.kind === 'doctor' ? '/doctor' : '/lab') }}>{L('Open my dashboard', 'ড্যাশবোর্ড খুলুন')}</Button>
+        <div className="card p-8 text-center">
+          <CircleCheck className="mx-auto size-12 text-mint-600" />
+          <h1 className="mt-4 text-[22px]">{approved ? L('Approved', 'অনুমোদিত') : L('Application sent', 'আবেদন পাঠানো হয়েছে')}</h1>
+          <p className="mt-2 text-[14.5px]">{approved ? <>{L('Your login ID', 'আপনার লগইন আইডি')}: <b className="font-mono text-ink-900">{app.accountId}</b></> : L('An admin checks your registration number first. You can log in after approval.', 'অ্যাডমিন আগে রেজিস্ট্রেশন নম্বর মিলিয়ে দেখবেন। অনুমোদনের পর লগইন করতে পারবেন।')}</p>
+          {approved
+            ? <Button block size="lg" className="mt-6" onClick={() => { loginAs(kind, app.accountId); navigate(kind === 'doctor' ? '/doctor' : '/lab') }}>{L('Open my dashboard', 'ড্যাশবোর্ড খুলুন')}</Button>
+            : <p className="inset mt-6 px-4 py-3 text-[13.5px]">{L('Demo: open /admin in another tab and approve it. This page updates by itself.', 'ডেমো: অন্য ট্যাবে /admin খুলে অনুমোদন দিন। এই পেজ নিজেই বদলাবে।')}</p>}
         </div>
       </div>
     )
@@ -271,7 +249,7 @@ function RegisterPro() {
     <div className="mx-auto max-w-md px-4 pt-6 pb-16">
       <div className="mb-6 flex justify-center"><Logo /></div>
       <div className="card space-y-4 p-5 sm:p-6">
-        <h1 className="text-[21px] font-extrabold text-ink-900">{L('Join Viora as a professional', 'পেশাদার হিসেবে ভায়োরায় যোগ দিন')}</h1>
+        <h1 className="text-[21px] font-bold text-ink-900">{L('Join Viora as a professional', 'পেশাদার হিসেবে ভায়োরায় যোগ দিন')}</h1>
         <Segmented value={kind} onChange={setKind} items={[{ value: 'doctor', label: L('Doctor', 'ডাক্তার') }, { value: 'facility', label: L('Hospital / lab', 'হাসপাতাল / ল্যাব') }]} />
         <div className="grid grid-cols-2 gap-3">
           <Field label={L('Name (English)', 'নাম (ইংরেজি)')}><input className="field" value={f.nameEn} onChange={(e) => set({ nameEn: e.target.value })} placeholder={kind === 'doctor' ? 'Dr. …' : ''} /></Field>
@@ -295,7 +273,7 @@ function RegisterPro() {
           </div>
         )}
         <Field label={L('Password', 'পাসওয়ার্ড')}><input type="password" className="field" value={f.password} onChange={(e) => set({ password: e.target.value })} autoComplete="new-password" /></Field>
-        <Button block size="lg" loading={stage === 'checking'} disabled={!ok} onClick={submit}>{stage === 'checking' ? L('Verifying…', 'যাচাই হচ্ছে…') : L('Submit for verification', 'যাচাইয়ের জন্য জমা দিন')}</Button>
+        <Button block size="lg" disabled={!ok} onClick={submit}>{L('Send application', 'আবেদন পাঠান')}</Button>
       </div>
       <p className="mt-4 text-center text-[13.5px] text-ink-500"><Link to="/register" className="font-semibold text-brand-700">{L('Patient? Create a Health ID', 'রোগী? হেলথ আইডি তৈরি করুন')}</Link></p>
     </div>
@@ -335,7 +313,7 @@ function Me() {
   useDocumentTitle(L('Me', 'আমি'))
   return (
     <div className="mx-auto max-w-[1000px] px-3 pt-4 pb-16 sm:px-4 lg:px-6 lg:pt-6">
-      {user.role === 'patient' ? <PatientMe /> : user.role === 'doctor' ? <ProMe kind="doctor" /> : <ProMe kind="facility" />}
+      {user.role === 'patient' ? <PatientMe /> : <ProMe />}
       <div className="mt-5"><SettingsCard /></div>
     </div>
   )
@@ -354,10 +332,10 @@ function PatientMe() {
       <section className="card flex flex-wrap items-center gap-4 p-5">
         <Avatar src={p.photo} name={p.name.en} size={64} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-[22px] font-extrabold text-ink-900">{t(p.name)}</h1>
+          <h1 className="text-[22px] font-bold text-ink-900">{t(p.name)}</h1>
           <p className="text-[13.5px] text-ink-500">{L(`${patientAge(p.dob, now)} yrs`, `${n(patientAge(p.dob, now))} বছর`)} · {p.blood} · {p.phone}</p>
         </div>
-        <div className="rounded-2xl border border-ink-150 p-2"><QRCodeSVG value={`https://viora.health/id/${p.id}`} size={64} fgColor="#0b2b33" /></div>
+        <div className="inset rounded-2xl p-2"><QRCodeSVG value={`viora:${p.id}`} size={64} fgColor="#0b2b33" /></div>
         <div className="w-full sm:w-auto"><p className="eyebrow">{L('Health ID', 'হেলথ আইডি')}</p><p className="font-mono text-[18px] font-bold text-ink-900">{p.id}</p></div>
       </section>
       <div className="grid gap-5 md:grid-cols-2">
@@ -370,7 +348,7 @@ function PatientMe() {
                 const f = getFacility(db, a.facilityId)
                 const who = getPatient(db, a.patientId)
                 return (
-                  <li key={a.id} className="rounded-xl bg-ink-50 p-3">
+                  <li key={a.id} className="inset rounded-xl p-3">
                     <div className="flex items-start gap-3">
                       {d ? <Avatar src={d.photo} name={d.name.en} size={40} /> : <Avatar name={f.name.en} short={f.short} color={f.color} size={40} square />}
                       <div className="min-w-0 flex-1 text-[13.5px]">
@@ -394,7 +372,7 @@ function PatientMe() {
               const rel = p.family.find((x) => x.id === m.id)?.relation
               return (
                 <li key={m.id}>
-                  <button onClick={() => { switchMember(m.id); toast(L(`Viewing ${m.name.en.split(' ')[0]}’s records`, `${m.name.bn.split(' ')[0]}-এর রেকর্ড দেখছেন`)) }} className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-ink-50', m.id === user.patient.id && 'bg-brand-50')}>
+                  <button onClick={() => { switchMember(m.id); toast(L(`Viewing ${m.name.en.split(' ')[0]}’s records`, `${m.name.bn.split(' ')[0]}-এর রেকর্ড দেখছেন`)) }} className={cn('flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-ink-50', m.id === user.patient.id && 'shadow-inset')}>
                     <Avatar src={m.photo} name={m.name.en} size={40} />
                     <div className="min-w-0 flex-1"><p className="text-[14px] font-semibold text-ink-900">{t(m.name)}</p><p className="text-[12px] text-ink-500">{rel ? t(rel) : L('You', 'আপনি')} · <span className="font-mono">{m.id}</span></p></div>
                     {m.id === user.patient.id ? <Badge size="xs" tone="brand">{L('Active', 'চালু')}</Badge> : <ChevronRight className="size-4 text-ink-400" />}
@@ -405,8 +383,13 @@ function PatientMe() {
           </ul>
         </section>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[[Siren, L('Emergency card', 'জরুরি কার্ড'), '/emergency'], [KeyRound, L('Who can see my records', 'কারা রেকর্ড দেখছেন'), '/share'], [Users, L('Find a doctor', 'ডাক্তার খুঁজুন'), '/find']].map(([Icon, label, to]) => (
+      <section className="card flex flex-wrap items-center gap-4 p-5">
+        <span className="chip"><FileJson className="size-5" /></span>
+        <div className="min-w-0 flex-1 basis-56"><h2 className="text-[16px]">{L('Download my record', 'আমার রেকর্ড ডাউনলোড')}</h2><p className="text-[13.5px]">{L('A sample file in FHIR R4, the format hospital software uses', 'FHIR R4 ফরম্যাটে নমুনা ফাইল, যা হাসপাতালের সফটওয়্যার ব্যবহার করে')}</p></div>
+        <Button variant="secondary" icon={Download} onClick={() => downloadJson(`${user.patient.id}-fhir.json`, toFhirBundle(db, user.patient, now))}>{L('Download', 'ডাউনলোড')}</Button>
+      </section>
+      <div className="grid gap-5 sm:grid-cols-3">
+        {[[Siren, L('Emergency card', 'জরুরি কার্ড'), '/emergency'], [KeyRound, L('Who can see my records', 'কারা রেকর্ড দেখছেন'), '/share'], [Send, L('Referrals', 'রেফারেল'), '/referrals']].map(([Icon, label, to]) => (
           <Link key={to} to={to} className="card flex items-center gap-3 p-4 hover:shadow-raised"><Icon className="size-5 text-brand-600" /><span className="flex-1 text-[14.5px] font-semibold text-ink-800">{label}</span><ChevronRight className="size-4 text-ink-400" /></Link>
         ))}
       </div>
@@ -414,24 +397,20 @@ function PatientMe() {
   )
 }
 
-function ProMe({ kind }) {
+function ProMe() {
   const { db } = useData()
   const { user } = useAuth()
-  const { L, t, n } = useLang()
-  const info = kind === 'doctor' ? user.doctor : user.facility
-  const posts = db.posts.filter((p) => p.author.kind === kind && p.author.id === user.id).length
+  const { L, t } = useLang()
+  const info = actorInfo(db, { kind: user.role, id: user.id })
+  const line = user.role === 'doctor' ? `${t(specialtyLabel(user.doctor.specialty))} · BMDC ${user.doctor.bmdc}` : `${t(info.sub)} · ${user.id}`
   return (
-    <section className="card flex flex-wrap items-center gap-4 p-5">
-      {kind === 'doctor' ? <Avatar src={info.photo} name={info.name.en} size={64} verified /> : <Avatar name={info.name.en} short={info.short} color={info.color} size={64} square />}
+    <section className="card flex flex-wrap items-center gap-5 p-6">
+      <ActorAvatar info={info} size={64} />
       <div className="min-w-0 flex-1">
-        <h1 className="text-[22px] font-extrabold text-ink-900">{t(info.name)}</h1>
-        <p className="text-[13.5px] text-ink-500">{kind === 'doctor' ? `${t(specialtyLabel(info.specialty))} · BMDC ${info.bmdc}` : `${t(facilityTypeLabel(info.type))} · ${info.id}`}</p>
-        <p className="text-[13px] text-ink-500">{L(`${posts} posts`, `${n(posts)}টি পোস্ট`)}</p>
+        <h1 className="text-[22px]">{t(info.name)}</h1>
+        <p className="text-[14px] text-ink-500">{line}</p>
       </div>
-      <div className="flex gap-2">
-        <Button variant="secondary" icon={kind === 'doctor' ? Stethoscope : Building2} to={kind === 'doctor' ? `/doctor/${user.id}` : `/facility/${user.id}`}>{L('Public page', 'পাবলিক পেজ')}</Button>
-        <Button icon={Megaphone} to="/promote">{L('Promote', 'প্রমোট')}</Button>
-      </div>
+      {info.link && <Button variant="secondary" to={info.link}>{L('Public page', 'পাবলিক পেজ')}</Button>}
     </section>
   )
 }
@@ -455,13 +434,13 @@ function Emergency() {
   return (
     <div className="mx-auto max-w-md px-3 pt-4 pb-16 sm:px-4 lg:pt-8">
       <div className="no-print mb-4 flex items-center justify-between"><PageHeader back title={L('Emergency card', 'জরুরি কার্ড')} /><Button size="sm" variant="secondary" icon={Printer} onClick={() => window.print()}>{L('Print', 'প্রিন্ট')}</Button></div>
-      <div className="print-area overflow-hidden rounded-3xl border-2 border-alert-500 bg-white shadow-raised">
-        <div className="flex items-center gap-3 bg-alert-600 px-5 py-3 text-white"><Siren className="size-6" /><p className="text-[16px] font-extrabold tracking-wide uppercase">{L('Medical emergency info', 'জরুরি চিকিৎসা তথ্য')}</p></div>
+      <div className="print-area overflow-hidden rounded-3xl border-2 border-alert-500 bg-canvas shadow-raised">
+        <div className="flex items-center gap-3 bg-alert-600 px-5 py-3 text-white"><Siren className="size-6" /><p className="text-[16px] font-bold tracking-wide uppercase">{L('Medical emergency info', 'জরুরি চিকিৎসা তথ্য')}</p></div>
         <div className="space-y-4 p-5">
           <div className="flex items-center gap-3">
             <Avatar src={p.photo} name={p.name.en} size={56} />
-            <div className="min-w-0 flex-1"><p className="text-[19px] font-extrabold text-ink-900">{t(p.name)}</p><p className="text-[13.5px] text-ink-600">{L(`${patientAge(p.dob, now)} yrs`, `${n(patientAge(p.dob, now))} বছর`)} · {p.sex === 'M' ? L('Male', 'পুরুষ') : L('Female', 'নারী')}</p></div>
-            <div className="text-center"><Droplet className="mx-auto size-5 text-alert-600" /><p className="text-[20px] font-extrabold text-alert-600">{p.blood || '—'}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-[19px] font-bold text-ink-900">{t(p.name)}</p><p className="text-[13.5px] text-ink-600">{L(`${patientAge(p.dob, now)} yrs`, `${n(patientAge(p.dob, now))} বছর`)} · {p.sex === 'M' ? L('Male', 'পুরুষ') : L('Female', 'নারী')}</p></div>
+            <div className="text-center"><Droplet className="mx-auto size-5 text-alert-600" /><p className="text-[20px] font-bold text-alert-600">{p.blood || '—'}</p></div>
           </div>
           <div className="rounded-2xl bg-alert-50 p-3">
             <p className="flex items-center gap-1.5 text-[12px] font-bold tracking-wide text-alert-700 uppercase"><TriangleAlert className="size-4" />{L('Allergies', 'অ্যালার্জি')}</p>
@@ -481,8 +460,8 @@ function Emergency() {
               <div className="min-w-0 flex-1"><p className="text-[12px] text-white/70">{L('Emergency contact', 'জরুরি যোগাযোগ')} · {t(p.emergency.relation)}</p><p className="text-[15px] font-bold">{t(p.emergency.name)} · {digits(p.emergency.phone)}</p></div>
             </a>
           )}
-          <div className="flex items-center gap-3 border-t border-dashed border-ink-200 pt-4">
-            <QRCodeSVG value={`https://viora.health/id/${p.id}`} size={72} fgColor="#0b2b33" />
+          <div className="flex items-center gap-3 border-t border-dashed border-ink-300 pt-4">
+            <QRCodeSVG value={`viora:${p.id}`} size={72} fgColor="#0b2b33" />
             <div className="text-[12.5px] text-ink-500"><p className="font-mono text-[14px] font-bold text-ink-900">{p.id}</p><p>{L('Doctors: ask the family for a Viora code to see the full history.', 'ডাক্তার: পুরো ইতিহাস দেখতে পরিবারের কাছে ভায়োরা কোড চান।')}</p></div>
           </div>
         </div>
@@ -507,20 +486,20 @@ export function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-6 pb-16">
       <div className="card overflow-hidden">
-        <div className="brand-gradient px-6 py-10 text-white">
-          <Logo white />
-          <h1 className="mt-5 text-[28px] leading-tight font-extrabold">{L('Your whole medical history, wherever you go for care.', 'যেখানেই চিকিৎসা নিন, পুরো ইতিহাস সাথে।')}</h1>
-          <p className="mt-2 text-[15px] text-white/85">{L('In Bangladesh most patients carry no history, so doctors prescribe from today’s symptoms alone. Viora fixes that.', 'বাংলাদেশে বেশির ভাগ রোগীর কাছে আগের ইতিহাস থাকে না, তাই ডাক্তার শুধু আজকের উপসর্গ দেখে ওষুধ দেন। ভায়োরা এই সমস্যার সমাধান।')}</p>
+        <div className="px-6 pt-10">
+          <Logo />
+          <h1 className="mt-5 text-[28px] leading-tight font-bold">{L('Your whole medical history, wherever you go for care.', 'যেখানেই চিকিৎসা নিন, পুরো ইতিহাস সাথে।')}</h1>
+          <p className="mt-2 text-[15px] text-ink-600">{L('Many patients in Bangladesh arrive with no history, so the doctor has only today’s symptoms to go on. Viora fixes that.', 'বাংলাদেশে বেশির ভাগ রোগীর কাছে আগের ইতিহাস থাকে না, তাই ডাক্তার শুধু আজকের উপসর্গ দেখে ওষুধ দেন। ভায়োরা এই সমস্যার সমাধান।')}</p>
         </div>
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           {points.map(([Icon, title, body]) => (
-            <div key={title} className="flex gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon className="size-5" /></span><div><p className="text-[15px] font-bold text-ink-900">{title}</p><p className="mt-0.5 text-[13.5px] text-ink-600">{body}</p></div></div>
+            <div key={title} className="flex gap-3"><span className="grid size-10 shrink-0 place-items-center chip"><Icon className="size-5" /></span><div><p className="text-[15px] font-bold text-ink-900">{title}</p><p className="mt-0.5 text-[13.5px] text-ink-600">{body}</p></div></div>
           ))}
         </div>
         <div className="border-t border-ink-100 p-6 text-[12.5px] text-ink-500">
-          <p>{L('Demo build for eHealth Hackathon BD. All patients, doctors, hospitals and labs are fictional. The AI is a rule-based simulation that runs in your browser; no data leaves this device.', 'ইহেলথ হ্যাকাথন বিডির ডেমো। সব রোগী, ডাক্তার, হাসপাতাল ও ল্যাব কাল্পনিক। এআই একটি নিয়মভিত্তিক সিমুলেশন যা ব্রাউজারেই চলে; কোনো ডেটা এই ডিভাইসের বাইরে যায় না।')}</p>
+          <p>{L('Demo build for eHealth Hackathon BD. All patients, doctors, hospitals and labs are fictional. The AI is a rule-based simulation that runs in your browser; your entries stay on this device. Only map pictures load from the internet.', 'ইহেলথ হ্যাকাথন বিডির ডেমো। সব রোগী, ডাক্তার, হাসপাতাল ও ল্যাব কাল্পনিক। এআই একটি নিয়মভিত্তিক সিমুলেশন যা ব্রাউজারেই চলে; আপনার লেখা এই ডিভাইসেই থাকে। শুধু ম্যাপের ছবি ইন্টারনেট থেকে আসে।')}</p>
           <p className="mt-1">{L('Photos: Pexels (see CREDITS.md).', 'ছবি: পেক্সেলস (CREDITS.md দেখুন)।')}</p>
-          <div className="mt-4 flex gap-2"><Button to="/register">{L('Create a Health ID', 'হেলথ আইডি তৈরি')}</Button><Button variant="secondary" to="/">{L('Open the feed', 'ফিড দেখুন')}</Button></div>
+          <div className="mt-4 flex gap-2"><Button to="/register">{L('Create a Health ID', 'হেলথ আইডি তৈরি')}</Button><Button variant="secondary" to="/">{L('Home', 'হোম')}</Button></div>
         </div>
       </div>
     </div>

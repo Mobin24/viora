@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { BellRing, ChevronRight, KeyRound, Megaphone, PhoneCall, Users, Clock, CircleCheck, FileText, ShieldCheck, Sparkles } from 'lucide-react'
+import { BellRing, ChevronRight, KeyRound, Megaphone, PhoneCall, Users, Clock, CircleCheck, FileText, ShieldCheck, Siren } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { Avatar, Badge, Button, EmptyState, InfoNote, PageHeader, Ring, SectionTitle, Stat } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
@@ -47,14 +47,13 @@ function DoctorDesk() {
       <PageHeader
         eyebrow={L('Chamber today', 'আজকের চেম্বার')}
         title={t(user.doctor.name)}
-        subtitle={L('Your queue, patients who shared their record, and recent visits.', 'আপনার সিরিয়াল, যারা রেকর্ড দেখিয়েছেন, আর সাম্প্রতিক ভিজিট।')}
         actions={<Button icon={KeyRound} to="/open">{L('Open a record', 'রেকর্ড খুলুন')}</Button>}
       />
 
       <div className="mt-5 grid grid-cols-3 gap-3">
         <Stat label={L('Now serving', 'এখন চলছে')} value={q ? `#${n(q.serving)}` : '—'} icon={Megaphone} />
-        <Stat label={L('Waiting', 'অপেক্ষায়')} value={n(waiting.length)} icon={Users} tone="honey" />
-        <Stat label={L('Seen today', 'আজ দেখেছেন')} value={n(done.length)} icon={CircleCheck} tone="mint" />
+        <Stat label={L('Waiting', 'অপেক্ষায়')} value={n(waiting.length)} icon={Users} tone="pink" />
+        <Stat label={L('Seen today', 'আজ দেখেছেন')} value={n(done.length)} icon={CircleCheck} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -62,7 +61,6 @@ function DoctorDesk() {
           <div className="flex items-center gap-3 border-b border-ink-100 p-4">
             <div className="min-w-0 flex-1">
               <h2 className="text-[16px] font-bold text-ink-900">{L('Today’s serial', 'আজকের সিরিয়াল')}</h2>
-              <p className="text-[13px] text-ink-500">{L('Patients with a Viora ID can share their full history.', 'ভায়োরা আইডি থাকা রোগীরা পুরো ইতিহাস দেখাতে পারেন।')}</p>
             </div>
             <Button
               icon={PhoneCall}
@@ -81,8 +79,8 @@ function DoctorDesk() {
                 const grant = it.patientId ? liveGrantFor(db, user.id, it.patientId, now) : null
                 const pending = it.patientId && !grant && db.notifications.some((x) => x.link?.includes(`for=${user.id}&member=${it.patientId}`) && !x.read)
                 return (
-                  <li key={it.serial} className={cn('flex flex-wrap items-center gap-3 px-4 py-3', it.status === 'serving' && 'bg-brand-50/70', it.status === 'done' && 'opacity-55')}>
-                    <span className={cn('num grid size-10 shrink-0 place-items-center rounded-xl text-[15px] font-extrabold', it.status === 'serving' ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-700')}>{n(it.serial)}</span>
+                  <li key={it.serial} className={cn('flex flex-wrap items-center gap-3 px-4 py-3', it.status === 'serving' && 'shadow-inset', it.status === 'done' && 'opacity-55')}>
+                    <span className={cn('num grid size-10 shrink-0 place-items-center rounded-xl text-[15px] font-bold', it.status === 'serving' ? 'text-brand-700 shadow-inset' : 'text-ink-700 shadow-card')}>{n(it.serial)}</span>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold text-ink-900">
                         {t(it.name)}
@@ -90,7 +88,8 @@ function DoctorDesk() {
                         {it.status === 'serving' && <Badge size="xs" tone="brand" solid>{L('In chamber', 'চেম্বারে')}</Badge>}
                         {it.patientId && <Badge size="xs" tone="mint" icon={ShieldCheck}>Viora</Badge>}
                       </p>
-                      <p className="truncate text-[13px] text-ink-500">{t(it.reason)} · {time(it.booked)}</p>
+                      <p className="text-[13px] text-ink-500">{t(it.reason)} · {time(it.booked)}</p>
+                      {it.vitals && <p className="num text-[13px] font-semibold text-ink-700">{[it.vitals.bp && `BP ${it.vitals.bp}`, it.vitals.weight && `${it.vitals.weight} kg`, it.vitals.temp && `${it.vitals.temp}°F`].filter(Boolean).join(' · ')}</p>}
                     </div>
                     {it.status !== 'done' && it.patientId && (
                       grant ? (
@@ -120,7 +119,7 @@ function DoctorDesk() {
                   const left = new Date(g.expiresAt).getTime() - now
                   const total = new Date(g.expiresAt).getTime() - new Date(g.grantedAt).getTime()
                   return (
-                    <Link key={g.id} to={`/chart/${p.id}`} className="flex items-center gap-3 rounded-2xl bg-ink-50 p-3 hover:bg-brand-50">
+                    <Link key={g.id} to={`/chart/${p.id}`} className="flex items-center gap-3 button rounded-2xl p-3">
                       <Ring value={left / total} size={46} stroke={4} tone={left < 5 * MIN ? 'alert' : 'mint'}><Avatar src={p.photo} name={p.name.en} size={34} /></Ring>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[14px] font-bold text-ink-900">{t(p.name)}</p>
@@ -155,7 +154,6 @@ function DoctorDesk() {
               })}
             </ul>
           </section>
-          <InfoNote icon={Sparkles} tone="brand">{L('Every chart opens with an AI summary: allergies, current medicines and what changed since you last saw the patient.', 'প্রতিটি চার্ট খোলে এআই সারাংশসহ: অ্যালার্জি, এখনকার ওষুধ আর আপনার শেষ দেখার পর কী বদলেছে।')}</InfoNote>
         </div>
       </div>
     </div>
@@ -174,6 +172,7 @@ const ERR = {
   'wrong-code': { en: 'That code doesn’t match. Ask the patient to check it.', bn: 'কোড মেলেনি। রোগীকে আবার দেখতে বলুন।' },
   used: { en: 'This code was already used. Ask for a new one.', bn: 'এই কোড ব্যবহার হয়ে গেছে। নতুন কোড চান।' },
   cancelled: { en: 'The patient cancelled this code.', bn: 'রোগী কোডটি বাতিল করেছেন।' },
+  locked: { en: 'Too many wrong codes. Locked for 15 minutes.', bn: 'অনেকবার ভুল কোড। ১৫ মিনিটের জন্য বন্ধ।' },
   expired: { en: 'The code expired (codes last 5 minutes). Ask for a new one.', bn: 'কোডের মেয়াদ শেষ (৫ মিনিট)। নতুন কোড চান।' },
 }
 
@@ -185,8 +184,9 @@ function OpenRecord() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [pid, setPid] = useState(params.get('pid') || '')
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(digitsOnly(params.get('code')).slice(0, 6))
   const [error, setError] = useState(null)
+  const [left, setLeft] = useState(null)
   const [busy, setBusy] = useState(false)
   useDocumentTitle(L('Open a record', 'রেকর্ড খুলুন'))
   const id = normalizePid(pid)
@@ -199,7 +199,8 @@ function OpenRecord() {
     setTimeout(() => {
       const res = update((d, at) => redeemShare(d, at, { patientId: id, code, doctorId: user.id }))
       setBusy(false)
-      if (!res.ok) return setError(res.error)
+      setLeft(res.left)
+      if (!res.ok) { setCode(''); return setError(res.error) }
       toast(L('Record opened', 'রেকর্ড খোলা হয়েছে'))
       navigate(`/chart/${id}`)
     }, 500)
@@ -229,9 +230,9 @@ function OpenRecord() {
             value={digits(code)} onChange={(e) => setCode(digitsOnly(e.target.value).slice(0, 6))} placeholder="••••••"
           />
         </div>
-        {error && <InfoNote tone="alert">{t(ERR[error])}</InfoNote>}
+        {error && <InfoNote tone="alert">{t(ERR[error])}{error === 'wrong-code' && left ? ` ${L(`${left} tries left.`, `আর ${digits(left)} বার চেষ্টা করা যাবে।`)}` : ''}</InfoNote>}
         <Button type="submit" block size="lg" loading={busy} disabled={!known || code.length !== 6} icon={KeyRound}>{L('Open record', 'রেকর্ড খুলুন')}</Button>
-        <div className="rounded-xl bg-ink-50 p-3 text-[13px] text-ink-600">
+        <div className="inset rounded-xl p-3 text-[13px] text-ink-600">
           <p className="font-semibold text-ink-800">{L('Demo', 'ডেমো')}</p>
           <p className="mt-0.5">{L('Try Rahim Uddin: VR-2049-1187. First code of a fresh demo is 482913.', 'রহিম উদ্দিন দিয়ে দেখুন: VR-2049-1187। নতুন ডেমোতে প্রথম কোড ৪৮২৯১৩।')}</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -240,6 +241,11 @@ function OpenRecord() {
           </div>
         </div>
       </form>
+      <Link to={`/emergency-access${known ? `?pid=${id}` : ''}`} className="card mt-6 flex items-center gap-4 p-5">
+        <span className="chip chip--pink"><Siren className="size-5 text-alert-700" /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[15.5px] font-semibold text-ink-900">{L('Patient cannot give a code?', 'রোগী কোড দিতে পারছেন না?')}</span><span className="block text-[13.5px] text-ink-500">{L('Emergency access, with a written reason', 'জরুরি অ্যাক্সেস, লিখিত কারণসহ')}</span></span>
+        <ChevronRight className="size-5 text-ink-400" />
+      </Link>
     </div>
   )
 }

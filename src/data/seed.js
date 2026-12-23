@@ -2,14 +2,16 @@
 // uses fixed dates (it is history); feed, queue and notifications are placed
 // relative to the moment the demo is seeded so the app always looks "live".
 
-import { HOUR, MIN, isoDate, addDays } from '../lib/utils.js'
+import { HOUR, MIN, isoDate } from '../lib/utils.js'
 
-export const DB_VERSION = 4
+export const DB_VERSION = 5
 
 export const DEMO_ACCOUNTS = {
   patient: { id: 'VR-2049-1187', password: 'patient123', name: 'Rahim Uddin' },
   doctor: { id: 'DR-10234', password: 'doctor123', name: 'Dr. Nusrat Jahan' },
   facility: { id: 'HS-30152', password: 'hospital123', name: 'Kashful Diagnostics' },
+  assistant: { id: 'AS-10234', password: 'assistant123', name: 'Sumon Ali' },
+  admin: { id: 'AD-10001', password: 'admin123', name: 'Viora Admin' },
 }
 
 const T = (en, bn) => ({ en, bn })
@@ -32,6 +34,7 @@ const FACILITIES = [
       '২০০৪ সাল থেকে মিরপুরে সেবা দিচ্ছে ২৫০ শয্যার এই জেনারেল হাসপাতাল। আছে ২৪ ঘণ্টা জরুরি বিভাগ, আইসিইউ, মেডিসিন, শিশু ও সার্জারি বিভাগ এবং নিজস্ব ল্যাব।',
     ),
     services: [T('24-hour emergency', '২৪ ঘণ্টা জরুরি'), T('ICU', 'আইসিইউ'), T('Medicine', 'মেডিসিন'), T('Paediatrics', 'শিশু রোগ'), T('Surgery', 'সার্জারি'), T('Pathology lab', 'প্যাথলজি ল্যাব'), T('Pharmacy', 'ফার্মেসি'), T('Ambulance', 'অ্যাম্বুলেন্স')],
+    offerPct: { lipid: 20 },
     tests: { cbc: 450, lipid: 1500, hba1c: 1300, fbs: 160, rbs: 160, creatinine: 400, electrolytes: 1000, lft: 800, tsh: 1000, urine: 300, ns1: 350, covid: 1500, ecg: 600, xray: 700, usg: 2200, echo: 2800 },
     rating: { avg: 4.3, count: 2675 }, followers: 41200,
   },
@@ -113,6 +116,7 @@ const FACILITIES = [
     tagline: T('Diabetes & hormone clinic · Uttara', 'ডায়াবেটিস ও হরমোন ক্লিনিক · উত্তরা'),
     about: T('A 200-bed hospital in Uttara with a dedicated diabetes, hormone and gastro-liver centre.', 'উত্তরায় ২০০ শয্যার হাসপাতাল, যেখানে আছে ডায়াবেটিস, হরমোন ও গ্যাস্ট্রো-লিভার সেন্টার।'),
     services: [T('Diabetes & hormone', 'ডায়াবেটিস ও হরমোন'), T('Gastro-liver', 'গ্যাস্ট্রো-লিভার'), T('Endoscopy', 'এন্ডোস্কোপি'), T('24-hour emergency', '২৪ ঘণ্টা জরুরি')],
+    offerPct: { hba1c: 25 },
     tests: { cbc: 480, lipid: 1550, hba1c: 1350, fbs: 170, creatinine: 420, lft: 850, tsh: 1100, urine: 300, usg: 2300 },
     rating: { avg: 4.4, count: 860 }, followers: 15200,
   },
@@ -139,6 +143,7 @@ const FACILITIES = [
     tagline: T('Pathology & imaging · Mohammadpur', 'প্যাথলজি ও ইমেজিং · মোহাম্মদপুর'),
     about: T('A diagnostic centre with pathology, ultrasound, X-ray and ECG, open late every day.', 'প্যাথলজি, আল্ট্রাসনোগ্রাম, এক্স-রে ও ইসিজিসহ ডায়াগনস্টিক সেন্টার, প্রতিদিন রাত পর্যন্ত খোলা।'),
     services: [T('Pathology', 'প্যাথলজি'), T('Ultrasound', 'আল্ট্রাসনোগ্রাম'), T('X-ray', 'এক্স-রে'), T('ECG', 'ইসিজি')],
+    offerPct: { cbc: 10, tsh: 15 },
     tests: { cbc: 380, lipid: 1300, hba1c: 1100, fbs: 140, rbs: 140, creatinine: 330, electrolytes: 850, lft: 650, tsh: 850, urine: 230, ns1: 280, ecg: 450, xray: 550, usg: 1800 },
     rating: { avg: 4.3, count: 710 }, followers: 8400,
   },
@@ -424,7 +429,7 @@ function scan(id, patientId, date, o) {
     id, patientId, type: 'scan', date, src: 'scan', docType: o.docType, image: o.image,
     doctorId: o.doc || null, facilityId: o.fac || null, ext: o.ext || null,
     title: o.title, complaints: o.complaints || null, dx: o.dx || null, meds: o.meds || [], advice: o.advice || [],
-    extra: o.extra || null, confidence: o.confidence || 0.9, addedAt: o.addedAt || '2025-06-20T21:10:00',
+    extra: o.extra || null, addedAt: o.addedAt || '2025-06-20T21:10:00',
   }
 }
 function note(id, patientId, date, o) {
@@ -460,7 +465,6 @@ function rahimRecords() {
       dx: T('Drug rash: allergy to penicillin (Amoxicillin)', 'ওষুধজনিত র‍্যাশ: পেনিসিলিন (অ্যামোক্সিসিলিন) অ্যালার্জি'),
       meds: [m('Fexofenadine', '120 mg', '1+0+1', 'after-meal', 7), m('Azithromycin', '500 mg', '1+0+0', 'after-meal', 3), m('Calamine lotion', '', '1+1+1', 'apply', 7), m('Paracetamol', '500 mg', '1+1+1', 'as-needed', 3)],
       advice: [T('STOP Amoxicillin.', 'অ্যামোক্সিসিলিন বন্ধ করুন।'), T('Allergic to PENICILLIN: never take Amoxicillin, Co-amoxiclav or Flucloxacillin.', 'পেনিসিলিনে অ্যালার্জি: অ্যামোক্সিসিলিন, কো-অ্যামোক্সিক্লাভ বা ফ্লুক্লক্সাসিলিন কখনো খাবেন না।')],
-      confidence: 0.91,
     }),
     lab('rah-02', P, '2017-02-10', { fac: 'HS-30152', by: SHIRIN, labNo: 'KD-17-02-1184', panels: [{ test: 'cbc', results: { hb: 14.6, wbc: 8.1, plt: 262, hct: 44, neut: 58, lymph: 32, eos: 7, esr: 14 } }] }),
     lab('rah-03', P, '2017-09-18', { fac: 'HS-30152', by: SHIRIN, labNo: 'KD-17-09-3307', panels: [{ test: 'fbs', results: { fbs: 5.6 } }, { test: 'lipid', results: { tc: 205, ldl: 128, hdl: 42, tg: 168 } }] }),
@@ -513,7 +517,6 @@ function rahimRecords() {
       meds: [m('Cefuroxime', '500 mg', '1+0+1', 'after-meal', 5), m('Paracetamol', '500 mg', '2+2+2', 'after-meal', 5), m('Omeprazole', '20 mg', '1+0+1', 'before-meal', 14)],
       advice: [T('Follow-up in Surgery OPD, Room 212, on 28 June.', '২৮ জুন সার্জারি বহির্বিভাগ, কক্ষ ২১২-এ ফলো-আপ।'), T('Drug allergy noted: PENICILLIN (rash).', 'ওষুধে অ্যালার্জি: পেনিসিলিন (র‍্যাশ)।')],
       extra: { admitted: '2019-06-14', discharged: '2019-06-17', reg: 'S-19/06/4471', ward: T('Ward 3, Bed 14', 'ওয়ার্ড ৩, বেড ১৪') },
-      confidence: 0.94,
     }),
     rx('rah-11', P, '2019-06-28', {
       doc: 'DR-08821', fac: 'HS-30002', title: T('Check-up after gallbladder surgery', 'পিত্তথলি অপারেশনের পর চেকআপ'),
@@ -577,7 +580,7 @@ function rahimRecords() {
       dx: T('Acute tonsillitis', 'অ্যাকিউট টনসিলাইটিস'),
       meds: [m('Co-amoxiclav', '625 mg', '1+1+1', 'after-meal', 7), m('Paracetamol', '500 mg', '1+1+1', 'as-needed', 5), m('Ambroxol', '15 mg/5 ml', '1+1+1', 'after-meal', 7, { note: T('2 teaspoons', '২ চা-চামচ') })],
       advice: [T('Warm salt-water gargle 3 times a day.', 'দিনে ৩ বার কুসুম গরম লবণ-পানিতে গার্গল।')],
-      confidence: 0.88, addedAt: '2025-06-20T21:16:00',
+      addedAt: '2025-06-20T21:16:00',
     }),
     note('rah-24', P, '2022-07-21', {
       kind: 'emergency', fac: 'HS-30011',
@@ -777,256 +780,6 @@ function otherPatientRecords(today) {
 }
 
 // ---------------------------------------------------------------------------
-// Social: posts, offers, campaigns, reviews
-// ---------------------------------------------------------------------------
-function nextWeekday(now, weekday) {
-  const d = new Date(now)
-  const diff = (weekday - d.getDay() + 7) % 7 || 7
-  d.setDate(d.getDate() + diff)
-  return isoDate(d.getTime())
-}
-
-function socialSeed(now) {
-  const ago = (mins) => new Date(now - mins * MIN).toISOString()
-  const today = isoDate(now)
-  const friday = nextWeekday(now, 5)
-  const saturday = nextWeekday(now, 6)
-
-  const offers = [
-    {
-      id: 'off-01', facilityId: 'HS-30152', kind: 'package', style: 'heart',
-      title: T('Winter heart check-up', 'শীতকালীন হার্ট চেকআপ'),
-      subtitle: T('Lipid profile + HbA1c + ECG', 'লিপিড প্রোফাইল + HbA1c + ইসিজি'),
-      tests: ['lipid', 'hba1c', 'ecg'], was: 3100, price: 1999, validUntil: addDays(today, 14),
-      image: '/images/photos/lab-tech.jpg', code: 'WINTER26', createdAt: ago(20 * 60), bookings: 38, views: 4210, status: 'active',
-    },
-    {
-      id: 'off-02', facilityId: 'HS-30011', kind: 'event', style: 'camp',
-      title: T('Free BP & blood sugar check', 'বিনামূল্যে রক্তচাপ ও ডায়াবেটিস পরীক্ষা'),
-      subtitle: T('Outpatient block, ground floor', 'বহির্বিভাগ ভবন, নিচতলা'),
-      tests: ['rbs'], was: 300, price: 0, eventDate: friday, eventTime: '09:00–13:00', validUntil: friday,
-      image: '/images/photos/bp-check.jpg', createdAt: ago(35), bookings: 126, views: 6980, status: 'active',
-    },
-    {
-      id: 'off-03', facilityId: 'HS-30264', kind: 'discount', style: 'sun',
-      title: T('Vitamin D test, 30% off', 'ভিটামিন ডি পরীক্ষায় ৩০% ছাড়'),
-      subtitle: T('This week only', 'শুধু এই সপ্তাহে'), tests: ['vitd'], was: 3500, price: 2450, validUntil: addDays(today, 6),
-      image: '/images/photos/lab-tubes.jpg', createdAt: ago(2 * 24 * 60), bookings: 21, views: 2380, status: 'active',
-    },
-    {
-      id: 'off-04', facilityId: 'HS-30311', kind: 'package', style: 'mother',
-      title: T('Antenatal care package', 'গর্ভকালীন সেবা প্যাকেজ'),
-      subtitle: T('4 check-ups + blood tests + 1 ultrasound', '৪টি চেকআপ + রক্ত পরীক্ষা + ১টি আল্ট্রাসনোগ্রাম'),
-      tests: ['cbc', 'urine', 'tsh', 'usg'], was: 6000, price: 4500, validUntil: addDays(today, 15),
-      image: '/images/photos/ultrasound.jpg', createdAt: ago(30 * 60), bookings: 17, views: 3105, status: 'active',
-    },
-    {
-      id: 'off-05', facilityId: 'HS-30176', kind: 'event', style: 'eye',
-      title: T('Free eye screening for people with diabetes', 'ডায়াবেটিস রোগীদের বিনামূল্যে চোখ পরীক্ষা'),
-      subtitle: T('Retina photo + pressure check', 'রেটিনার ছবি + চোখের চাপ পরীক্ষা'),
-      tests: [], was: 1500, price: 0, eventDate: saturday, eventTime: '10:00–14:00', validUntil: saturday,
-      image: '/images/photos/eye-exam.jpg', createdAt: ago(3 * 24 * 60), bookings: 64, views: 2950, status: 'active',
-    },
-    {
-      id: 'off-06', facilityId: 'HS-30198', kind: 'package', style: 'full',
-      title: T('Full body check-up', 'ফুল বডি চেকআপ'),
-      subtitle: T('9 tests including lipid, HbA1c, liver, kidney, thyroid, ECG & X-ray', 'লিপিড, HbA1c, লিভার, কিডনি, থাইরয়েড, ইসিজি ও এক্স-রেসহ ৯টি পরীক্ষা'),
-      tests: ['cbc', 'lipid', 'hba1c', 'creatinine', 'lft', 'tsh', 'urine', 'xray', 'ecg'], was: 9450, price: 5999, validUntil: addDays(today, 20),
-      image: '/images/photos/lab-rack.jpg', createdAt: ago(5 * 24 * 60), bookings: 52, views: 5120, status: 'active',
-    },
-    {
-      id: 'off-07', facilityId: 'HS-30230', kind: 'discount', style: 'dengue',
-      title: T('Dengue NS1 + CBC', 'ডেঙ্গু NS1 + সিবিসি'), subtitle: T('Results in 3 hours', '৩ ঘণ্টায় রিপোর্ট'),
-      tests: ['ns1', 'cbc'], was: 850, price: 600, validUntil: addDays(today, 10),
-      image: '/images/photos/mosquito.jpg', createdAt: ago(4 * 24 * 60), bookings: 44, views: 3640, status: 'active',
-    },
-  ]
-
-  const campaigns = [
-    { id: 'camp-01', owner: { kind: 'doctor', id: 'DR-10566' }, postId: 'p-06', headline: T('Knee & back pain clinic', 'হাঁটু ও কোমর ব্যথার ক্লিনিক'), budget: 400, days: 10, startAt: ago(3 * 24 * 60), areas: ['dhanmondi', 'mohammadpur', 'farmgate'], radiusKm: 5, interests: ['general'], cta: 'book', status: 'active' },
-    { id: 'camp-02', owner: { kind: 'facility', id: 'HS-30405' }, postId: 'p-12', headline: T('Diabetes & hormone clinic', 'ডায়াবেটিস ও হরমোন ক্লিনিক'), budget: 700, days: 14, startAt: ago(3 * 24 * 60), areas: ['uttara'], radiusKm: 6, interests: ['diabetes'], cta: 'book', status: 'active' },
-    { id: 'camp-03', owner: { kind: 'facility', id: 'HS-30152' }, postId: 'p-03', headline: T('Winter heart check-up', 'শীতকালীন হার্ট চেকআপ'), budget: 500, days: 7, startAt: ago(20 * 60), areas: ['mirpur', 'pallabi'], radiusKm: 4, interests: ['heart', 'tests'], cta: 'offer', status: 'active' },
-    { id: 'camp-04', owner: { kind: 'doctor', id: 'DR-10234' }, postId: 'p-17', headline: T('Medicine specialist in Mirpur', 'মিরপুরে মেডিসিন বিশেষজ্ঞ'), budget: 300, days: 7, startAt: ago(2 * 24 * 60), areas: ['mirpur', 'pallabi'], radiusKm: 3, interests: ['heart', 'diabetes', 'general'], cta: 'book', status: 'active' },
-  ]
-
-  const RAHIM = 'patient:VR-2049-1187'
-  const c = (id, kind, aid, en, bn, mins) => ({ id, author: { kind, id: aid }, text: T(en, bn), at: ago(mins) })
-
-  const posts = [
-    {
-      id: 'p-01', author: { kind: 'facility', id: 'HS-30011' }, at: ago(35), kind: 'offer', offerId: 'off-02', tags: ['heart', 'diabetes'],
-      text: T(
-        'Free blood pressure and blood sugar check this Friday for everyone in Mirpur. No appointment needed. Bring your Viora ID (or NID) and the results go straight to your record.',
-        'এই শুক্রবার মিরপুরের সবার জন্য বিনামূল্যে রক্তচাপ ও ডায়াবেটিস পরীক্ষা। আগে থেকে অ্যাপয়েন্টমেন্ট লাগবে না। ভায়োরা আইডি (বা এনআইডি) সাথে আনুন, রিপোর্ট সরাসরি আপনার রেকর্ডে চলে যাবে।',
-      ),
-      likes: 214, likedBy: [], reposts: 31,
-      comments: [
-        c('cm-01', 'patient', 'VR-0873-6624', 'Do I need to fast for the sugar test?', 'সুগার টেস্টের জন্য কি খালি পেটে আসতে হবে?', 25),
-        c('cm-02', 'facility', 'HS-30011', 'No need. We check random blood sugar. If you can come before breakfast, we’ll do a fasting test too.', 'দরকার নেই। আমরা র‍্যান্ডম সুগার দেখব। নাশতার আগে আসতে পারলে খালি পেটের পরীক্ষাও করে দেব।', 18),
-      ],
-    },
-    {
-      id: 'p-02', author: { kind: 'doctor', id: 'DR-11402' }, at: ago(2 * 60), kind: 'post', image: '/images/photos/child-vaccine.jpg', tags: ['child'],
-      text: T(
-        'Parents, a quick reminder: the typhoid (Vi) vaccine protects for about 3 years, then your child needs a booster. If your child had it in late 2023, the booster is due now. Viora shows the due date on your child’s record.',
-        'অভিভাবকদের জন্য: টাইফয়েডের (ভিআই) টিকা প্রায় ৩ বছর সুরক্ষা দেয়, তারপর বুস্টার লাগে। ২০২৩ সালের শেষে টিকা দিয়ে থাকলে এখনই বুস্টারের সময়। ভায়োরায় শিশুর রেকর্ডে তারিখ দেখা যায়।',
-      ),
-      likes: 389, likedBy: [RAHIM], reposts: 64,
-      comments: [
-        c('cm-03', 'patient', 'VR-2051-0342', 'Thank you, doctor. Viora reminded me too. Booked for Saturday.', 'ধন্যবাদ, ডাক্তার আপা। ভায়োরাও মনে করিয়ে দিয়েছে। শনিবার বুক করেছি।', 90),
-        c('cm-04', 'doctor', 'DR-10234', 'Important reminder for every parent.', 'প্রত্যেক অভিভাবকের জন্য জরুরি কথা।', 70),
-      ],
-    },
-    {
-      id: 'p-03', author: { kind: 'facility', id: 'HS-30152' }, at: ago(20 * 60), kind: 'offer', offerId: 'off-01', sponsored: 'camp-03', tags: ['heart', 'tests'],
-      text: T(
-        'Heart problems peak in winter. Our winter heart check-up (lipid profile, HbA1c and ECG) is ৳1,999 instead of ৳3,100 for the next two weeks. Reports go straight to your Viora record.',
-        'শীতে হৃদরোগের ঝুঁকি বাড়ে। আমাদের শীতকালীন হার্ট চেকআপ (লিপিড প্রোফাইল, HbA1c ও ইসিজি) আগামী দুই সপ্তাহ ৳৩,১০০-এর বদলে ৳১,৯৯৯। রিপোর্ট সরাসরি আপনার ভায়োরা রেকর্ডে।',
-      ),
-      likes: 156, likedBy: [], reposts: 22, comments: [],
-    },
-    {
-      id: 'p-04', author: { kind: 'doctor', id: 'DR-10871' }, at: ago(5 * 60), kind: 'post', image: '/images/photos/tanvir-hasan-full.jpg', tags: ['heart'],
-      text: T(
-        'Chest pain on a cold morning is not “gas” until proven otherwise. Warning signs: pain spreading to the left arm or jaw, sweating, breathlessness. Go to the nearest emergency; don’t wait at the pharmacy.',
-        'শীতের সকালে বুকে ব্যথা মানেই “গ্যাস” নয়। সতর্ক সংকেত: ব্যথা বাম হাত বা চোয়ালে ছড়ানো, ঘাম, শ্বাসকষ্ট। দেরি না করে নিকটস্থ জরুরি বিভাগে যান; ফার্মেসিতে অপেক্ষা করবেন না।',
-      ),
-      likes: 1204, likedBy: [], reposts: 312,
-      comments: [
-        c('cm-05', 'patient', 'VR-7782-3051', 'My brother ignored this last winter. Please share widely.', 'আমার ভাই গত শীতে এটাকে গ্যাস ভেবেছিল। সবাই শেয়ার করুন।', 240),
-        c('cm-06', 'doctor', 'DR-10234', 'Thank you, sir. Especially for people with diabetes: the pain can be mild.', 'ধন্যবাদ স্যার। বিশেষ করে ডায়াবেটিস রোগীদের ব্যথা হালকা হতে পারে।', 200),
-      ],
-    },
-    {
-      id: 'p-05', author: { kind: 'viora', id: 'viora' }, at: ago(8 * 60), kind: 'post', image: '/images/photos/mosquito.jpg', tags: ['general'],
-      text: T(
-        'Dengue is still around in December. With a fever, take only paracetamol (no ibuprofen or aspirin) and test NS1 in the first 3 days. If you’ve had dengue before, your Viora record tells the doctor, because a second infection can be more serious.',
-        'ডিসেম্বরেও ডেঙ্গু আছে। জ্বর হলে শুধু প্যারাসিটামল খাবেন (আইবুপ্রোফেন বা অ্যাসপিরিন নয়), প্রথম ৩ দিনের মধ্যে NS1 পরীক্ষা করান। আগে ডেঙ্গু হয়ে থাকলে আপনার ভায়োরা রেকর্ড ডাক্তারকে জানিয়ে দেবে, কারণ দ্বিতীয়বার সংক্রমণ বেশি গুরুতর হতে পারে।',
-      ),
-      likes: 2310, likedBy: [], reposts: 840, comments: [],
-    },
-    {
-      id: 'p-06', author: { kind: 'doctor', id: 'DR-10566' }, at: ago(11 * 60), kind: 'ad', sponsored: 'camp-01', banner: 'chamber', tags: ['general'],
-      text: T(
-        'Knee or back pain that won’t go away? I see patients on Saturday, Monday and Wednesday evenings at Meghna Specialized Hospital, Dhanmondi. Book your serial on Viora.',
-        'হাঁটু বা কোমরের ব্যথা সারছে না? শনি, সোম ও বুধবার সন্ধ্যায় মেঘনা স্পেশালাইজড হাসপাতাল, ধানমন্ডিতে রোগী দেখি। ভায়োরায় সিরিয়াল নিন।',
-      ),
-      likes: 98, likedBy: [], reposts: 6, comments: [],
-    },
-    {
-      id: 'p-07', author: { kind: 'patient', id: 'VR-2049-1187' }, at: ago(22 * 60), kind: 'review', reviewId: 'rv-08', tags: ['tests'],
-      text: T(
-        'My lipid report reached my Viora record the same afternoon. I showed it to my doctor on my phone, with no paper to carry.',
-        'আমার লিপিড রিপোর্ট সেদিন বিকেলেই ভায়োরা রেকর্ডে চলে এসেছে। কাগজ ছাড়াই ফোনে ডাক্তারকে দেখিয়েছি।',
-      ),
-      likes: 47, likedBy: [], reposts: 3, comments: [],
-    },
-    {
-      id: 'p-08', author: { kind: 'facility', id: 'HS-30311' }, at: ago(30 * 60), kind: 'offer', offerId: 'off-04', tags: ['women'],
-      text: T(
-        'Antenatal care package for December: 4 check-ups with a gynaecologist, routine blood tests and one ultrasound for ৳4,500 (regular price ৳6,000).',
-        'ডিসেম্বরের গর্ভকালীন সেবা প্যাকেজ: গাইনি বিশেষজ্ঞের ৪টি চেকআপ, প্রয়োজনীয় রক্ত পরীক্ষা ও ১টি আল্ট্রাসনোগ্রাম মাত্র ৳৪,৫০০ (সাধারণ মূল্য ৳৬,০০০)।',
-      ),
-      likes: 233, likedBy: [], reposts: 41, comments: [],
-    },
-    {
-      id: 'p-09', author: { kind: 'doctor', id: 'DR-10234' }, at: ago(36 * 60), kind: 'post', image: '/images/photos/consult.jpg', tags: ['heart'],
-      text: T(
-        'If you have high blood pressure, please don’t stop your medicine when the readings look normal. They look normal because of the medicine. Check at home twice a week and bring the numbers to your next visit.',
-        'উচ্চ রক্তচাপ থাকলে রিডিং স্বাভাবিক দেখে ওষুধ বন্ধ করবেন না। ওষুধের কারণেই রিডিং স্বাভাবিক। সপ্তাহে দুবার বাসায় মাপুন এবং পরের ভিজিটে সংখ্যাগুলো নিয়ে আসুন।',
-      ),
-      likes: 846, likedBy: [RAHIM], reposts: 129,
-      comments: [c('cm-07', 'patient', 'VR-7782-3051', 'I did exactly this mistake. Thank you, apa.', 'আমি ঠিক এই ভুলটাই করেছিলাম। ধন্যবাদ, আপা।', 30 * 60)],
-    },
-    {
-      id: 'p-10', author: { kind: 'facility', id: 'HS-30264' }, at: ago(2 * 24 * 60), kind: 'offer', offerId: 'off-03', tags: ['tests'],
-      text: T(
-        'Vitamin D deficiency is very common in Dhaka; most of us get little sun. This week the vitamin D test is 30% off: ৳2,450.',
-        'ঢাকায় ভিটামিন ডি-এর ঘাটতি খুব সাধারণ; আমরা বেশিরভাগই রোদ কম পাই। এই সপ্তাহে ভিটামিন ডি পরীক্ষায় ৩০% ছাড়: ৳২,৪৫০।',
-      ),
-      likes: 120, likedBy: [], reposts: 15, comments: [],
-    },
-    {
-      id: 'p-11', author: { kind: 'doctor', id: 'DR-12340' }, at: ago(2 * 24 * 60 + 300), kind: 'post', tags: ['women'],
-      text: T(
-        'Planning a pregnancy? Start folic acid 3 months before. It prevents most neural tube defects. Ask your doctor for the right dose, and keep all your reports in one place so each check-up builds on the last.',
-        'সন্তান নেওয়ার পরিকল্পনা করছেন? ৩ মাস আগে থেকেই ফলিক অ্যাসিড শুরু করুন। এটি বেশিরভাগ নিউরাল টিউব ত্রুটি প্রতিরোধ করে। সঠিক ডোজ ডাক্তারের কাছ থেকে জেনে নিন, আর সব রিপোর্ট এক জায়গায় রাখুন।',
-      ),
-      likes: 512, likedBy: [], reposts: 98, comments: [],
-    },
-    {
-      id: 'p-12', author: { kind: 'facility', id: 'HS-30405' }, at: ago(3 * 24 * 60), kind: 'ad', sponsored: 'camp-02', image: '/images/doctors/arif-hossain.jpg', banner: 'clinic', tags: ['diabetes'],
-      text: T(
-        'Our new Diabetes & Hormone Clinic in Uttara is open. Dr. Arif Hossain checks HbA1c, feet and eyes on the same day, so you only make one trip.',
-        'উত্তরায় আমাদের নতুন ডায়াবেটিস ও হরমোন ক্লিনিক চালু হয়েছে। ডা. আরিফ হোসেন একই দিনে HbA1c, পা ও চোখ পরীক্ষা করেন, তাই একবার এলেই চলবে।',
-      ),
-      likes: 76, likedBy: [], reposts: 9, comments: [],
-    },
-    {
-      id: 'p-13', author: { kind: 'facility', id: 'HS-30176' }, at: ago(3 * 24 * 60 + 200), kind: 'offer', offerId: 'off-05', tags: ['eye', 'diabetes'],
-      text: T(
-        'Diabetes can damage the retina silently. This Saturday we screen eyes free for anyone with diabetes: retina photo and eye pressure check, 10 AM to 2 PM.',
-        'ডায়াবেটিস নীরবে রেটিনার ক্ষতি করতে পারে। এই শনিবার ডায়াবেটিস রোগীদের বিনামূল্যে চোখ পরীক্ষা: রেটিনার ছবি ও চোখের চাপ, সকাল ১০টা থেকে দুপুর ২টা।',
-      ),
-      likes: 301, likedBy: [], reposts: 77, comments: [],
-    },
-    {
-      id: 'p-14', author: { kind: 'doctor', id: 'DR-11920' }, at: ago(4 * 24 * 60), kind: 'post', tags: ['general'],
-      text: T(
-        'Fatty liver is the most common finding on routine ultrasound in Dhaka, and it’s reversible. Losing 7–10% of body weight, cutting sugary drinks and walking daily can bring the liver back to normal.',
-        'ঢাকায় নিয়মিত আল্ট্রাসনোগ্রামে সবচেয়ে বেশি পাওয়া যায় ফ্যাটি লিভার, এবং এটা ভালো হয়। শরীরের ওজন ৭–১০% কমানো, চিনিযুক্ত পানীয় বাদ দেওয়া আর প্রতিদিন হাঁটলে লিভার স্বাভাবিক হতে পারে।',
-      ),
-      likes: 667, likedBy: [], reposts: 143, comments: [],
-    },
-    {
-      id: 'p-15', author: { kind: 'facility', id: 'HS-30198' }, at: ago(5 * 24 * 60), kind: 'offer', offerId: 'off-06', tags: ['tests'],
-      text: T(
-        'One morning, nine tests, one report on Viora. Full body check-up for ৳5,999 this month (regular ৳9,450).',
-        'এক সকালে নয়টি পরীক্ষা, ভায়োরায় একটি রিপোর্ট। এই মাসে ফুল বডি চেকআপ ৳৫,৯৯৯ (সাধারণ মূল্য ৳৯,৪৫০)।',
-      ),
-      likes: 188, likedBy: [], reposts: 25, comments: [],
-    },
-    {
-      id: 'p-16', author: { kind: 'viora', id: 'viora' }, at: ago(6 * 24 * 60), kind: 'post', image: '/images/photos/dhaka-rickshaw-night.jpg', tags: ['general'],
-      text: T(
-        'Your record, your rules. A doctor can open your Viora record only with the 6-digit code you give, and only for the time you choose. Every view is logged, and you can stop access at any moment.',
-        'আপনার রেকর্ড, আপনার নিয়ম। আপনি যে ৬ অঙ্কের কোড দেবেন শুধু সেটা দিয়েই ডাক্তার ভায়োরা রেকর্ড খুলতে পারবেন, তাও আপনার ঠিক করা সময় পর্যন্ত। প্রতিটি দেখা লগ হয়, আর যেকোনো মুহূর্তে আপনি অ্যাক্সেস বন্ধ করতে পারেন।',
-      ),
-      likes: 3120, likedBy: [], reposts: 1290, comments: [],
-    },
-    {
-      id: 'p-17', author: { kind: 'doctor', id: 'DR-10234' }, at: ago(2 * 24 * 60 + 120), kind: 'ad', sponsored: 'camp-04', banner: 'chamber', tags: ['heart', 'diabetes', 'general'],
-      text: T(
-        'I see patients for blood pressure, diabetes, thyroid and fever at Nodi General Hospital, Mirpur 2, every day except Friday, 5–9 PM. Take your serial on Viora and bring your Viora ID: I’ll see your whole history.',
-        'নদী জেনারেল হাসপাতাল, মিরপুর ২-এ শুক্রবার ছাড়া প্রতিদিন বিকাল ৫টা–রাত ৯টা রক্তচাপ, ডায়াবেটিস, থাইরয়েড ও জ্বরের রোগী দেখি। ভায়োরায় সিরিয়াল নিন, ভায়োরা আইডি আনুন: আপনার পুরো ইতিহাস আমি দেখতে পাব।',
-      ),
-      likes: 142, likedBy: [], reposts: 11, comments: [],
-    },
-  ]
-
-  const rv = (id, kind, tid, name, rating, en, bn, mins, extra = {}) => ({ id, target: { kind, id: tid }, name, rating, text: T(en, bn), at: ago(mins), ...extra })
-  const reviews = [
-    rv('rv-01', 'doctor', 'DR-10234', T('Mithila S.', 'মিথিলা স.'), 5, 'Explained my anaemia very patiently and checked my old reports on Viora instead of repeating every test.', 'খুব ধৈর্য নিয়ে আমার রক্তস্বল্পতা বুঝিয়েছেন, সব টেস্ট আবার না করিয়ে ভায়োরায় পুরনো রিপোর্ট দেখেছেন।', 2 * 24 * 60, { patientId: 'VR-4410-0915', verified: true }),
-    rv('rv-02', 'doctor', 'DR-10234', T('Rahim U.', 'রহিম উ.'), 5, 'Has treated my blood pressure since 2021. She saw my penicillin allergy on the record before I even mentioned it.', '২০২১ থেকে আমার রক্তচাপের চিকিৎসা করছেন। আমি বলার আগেই রেকর্ডে পেনিসিলিন অ্যালার্জি দেখেছেন।', 4 * 24 * 60, { patientId: 'VR-2049-1187', verified: true }),
-    rv('rv-03', 'doctor', 'DR-10234', T('Kamrul H.', 'কামরুল হা.'), 4, 'Long wait on Thursdays, but she never rushes the consultation.', 'বৃহস্পতিবার অপেক্ষা বেশি, কিন্তু উনি কখনো তাড়াহুড়া করেন না।', 9 * 24 * 60),
-    rv('rv-04', 'doctor', 'DR-10871', T('Abdur R.', 'আব্দুর র.'), 5, 'Very clear explanation of my ECG. No unnecessary tests.', 'আমার ইসিজি খুব পরিষ্কারভাবে বুঝিয়েছেন। অপ্রয়োজনীয় টেস্ট দেননি।', 6 * 24 * 60, { verified: true }),
-    rv('rv-05', 'doctor', 'DR-10871', T('Shamima A.', 'শামীমা আ.'), 5, 'Saw my father in the emergency at midnight and called us the next morning to check on him.', 'মাঝরাতে জরুরি বিভাগে বাবাকে দেখেছেন, পরদিন সকালে নিজেই ফোন করে খোঁজ নিয়েছেন।', 12 * 24 * 60),
-    rv('rv-06', 'doctor', 'DR-11402', T('Salma B.', 'সালমা বে.'), 5, 'My daughter isn’t scared of doctors anymore. Vaccine dates are on Viora, so I never miss one.', 'মেয়ে এখন আর ডাক্তার দেখে ভয় পায় না। টিকার তারিখ ভায়োরায় থাকে, তাই কোনোটা বাদ যায় না।', 5 * 24 * 60, { patientId: 'VR-2051-0342', verified: true }),
-    rv('rv-07', 'doctor', 'DR-11402', T('Tanjim A.', 'তানজিম আ.'), 5, 'Kind with children and clear with parents.', 'শিশুদের সাথে আন্তরিক, অভিভাবকদের সাথে পরিষ্কার।', 15 * 24 * 60),
-    rv('rv-08', 'facility', 'HS-30152', T('Rahim U.', 'রহিম উ.'), 5, 'My lipid report reached my Viora record the same afternoon. I showed it to my doctor on my phone, with no paper to carry.', 'আমার লিপিড রিপোর্ট সেদিন বিকেলেই ভায়োরা রেকর্ডে চলে এসেছে। কাগজ ছাড়াই ফোনে ডাক্তারকে দেখিয়েছি।', 22 * 60, { patientId: 'VR-2049-1187', verified: true }),
-    rv('rv-09', 'facility', 'HS-30152', T('Habibur R.', 'হাবিবুর র.'), 4, 'Quick sample collection. Parking is hard in the evening.', 'নমুনা সংগ্রহ দ্রুত। সন্ধ্যায় পার্কিং কঠিন।', 3 * 24 * 60, { patientId: 'VR-0873-6624', verified: true }),
-    rv('rv-10', 'facility', 'HS-30152', T('Nafisa I.', 'নাফিসা ই.'), 5, 'Home sample collection arrived on time.', 'বাসা থেকে নমুনা নিতে সময়মতো এসেছিল।', 8 * 24 * 60),
-    rv('rv-11', 'facility', 'HS-30011', T('Jahangir A.', 'জাহাঙ্গীর আ.'), 4, 'Good doctors and clean wards.', 'ভালো ডাক্তার, পরিষ্কার ওয়ার্ড।', 4 * 24 * 60, { patientId: 'VR-7782-3051', verified: true }),
-    rv('rv-12', 'facility', 'HS-30011', T('Sharmin S.', 'শারমিন সু.'), 3, 'The emergency was crowded at night, but the staff were kind.', 'রাতে জরুরি বিভাগে ভিড় ছিল, তবে কর্মীরা আন্তরিক।', 10 * 24 * 60),
-    rv('rv-13', 'facility', 'HS-30011', T('Rahim U.', 'রহিম উ.'), 5, 'They handled my allergic reaction quickly and wrote the allergy clearly in my record.', 'আমার অ্যালার্জির সময় দ্রুত চিকিৎসা দিয়েছে, রেকর্ডে অ্যালার্জির কথা পরিষ্কার লিখে দিয়েছে।', 20 * 24 * 60, { patientId: 'VR-2049-1187', verified: true }),
-    rv('rv-14', 'facility', 'HS-30087', T('Kamal U.', 'কামাল উ.'), 5, 'Echo and consultation on the same evening.', 'একই সন্ধ্যায় ইকো ও ডাক্তার দেখানো হয়ে গেল।', 7 * 24 * 60),
-    rv('rv-15', 'facility', 'HS-30198', T('Mithila S.', 'মিথিলা স.'), 4, 'Reasonable prices; reports were on time.', 'দাম যুক্তিসঙ্গত; রিপোর্ট সময়মতো।', 11 * 24 * 60, { patientId: 'VR-4410-0915', verified: true }),
-  ]
-
-  return { offers, campaigns, posts, reviews }
-}
-
-// ---------------------------------------------------------------------------
 // Today: doctor's queue, lab work list, notifications
 // ---------------------------------------------------------------------------
 function todaySeed(now) {
@@ -1073,16 +826,11 @@ function todaySeed(now) {
     n('n-04', 'patient:VR-2049-1187', 0, 'rx', T('New prescription from Dr. Nusrat Jahan', 'ডা. নুসরাত জাহানের নতুন প্রেসক্রিপশন'), T('High blood pressure follow-up. Next visit 10 Jan 2027.', 'উচ্চ রক্তচাপ ফলো-আপ। পরের ভিজিট ১০ জানুয়ারি ২০২৭।'), '/records/rah-47', true, '2026-12-11T18:06:00'),
     n('n-05', 'patient:VR-2049-1187', 0, 'lab', T('Lipid profile from Kashful Diagnostics', 'কাশফুল ডায়াগনস্টিকস থেকে লিপিড প্রোফাইল'), T('LDL 138 mg/dL, above the target. Ask your doctor at the next visit.', 'এলডিএল ১৩৮ mg/dL, লক্ষ্যের বেশি। পরের ভিজিটে ডাক্তারকে জিজ্ঞেস করুন।'), '/records/rah-46', true, '2026-12-11T12:42:00'),
     n('n-06', 'patient:VR-2049-1187', 0, 'access', T('Dr. Tanvir Hasan viewed your record', 'ডা. তানভীর হাসান আপনার রেকর্ড দেখেছেন'), T('22 minutes, with the code you shared.', '২২ মিনিট, আপনার দেওয়া কোড দিয়ে।'), '/share', true, '2026-11-28T16:33:00'),
-    n('n-07', 'patient:VR-2049-1187', 26 * 60, 'offer', T('Free BP & sugar check this Friday', 'এই শুক্রবার বিনামূল্যে রক্তচাপ ও সুগার পরীক্ষা'), T('Nodi General Hospital, 9 AM to 1 PM.', 'নদী জেনারেল হাসপাতাল, সকাল ৯টা–দুপুর ১টা।'), '/facility/HS-30011'),
 
     n('n-11', 'doctor:DR-10234', 12, 'access', T('Mithila Sarker shared her record with you', 'মিথিলা সরকার আপনার সাথে রেকর্ড শেয়ার করেছেন'), T('Full record for 4 hours.', '৪ ঘণ্টার জন্য পুরো রেকর্ড।'), '/chart/VR-4410-0915'),
     n('n-12', 'doctor:DR-10234', 23 * 60, 'booking', T('Rahim Uddin booked serial #9 for today', 'রহিম উদ্দিন আজকের জন্য #৯ সিরিয়াল নিয়েছেন'), T('Fever & sore throat for 2 days.', '২ দিন ধরে জ্বর ও গলা ব্যথা।'), '/doctor'),
-    n('n-13', 'doctor:DR-10234', 2 * 24 * 60, 'review', T('New 5★ review from Mithila S.', 'মিথিলা স. ৫★ রিভিউ দিয়েছেন'), T('“Explained my anaemia very patiently…”', '“খুব ধৈর্য নিয়ে আমার রক্তস্বল্পতা বুঝিয়েছেন…”'), '/doctor/DR-10234'),
-    n('n-14', 'doctor:DR-10234', 26 * 60, 'ad', T('Your chamber ad reached 3,840 people', 'আপনার চেম্বার বিজ্ঞাপন ৩,৮৪০ জনের কাছে পৌঁছেছে'), T('12 serials booked from the ad so far.', 'বিজ্ঞাপন থেকে এ পর্যন্ত ১২টি সিরিয়াল।'), '/promote', true),
 
     n('n-21', 'facility:HS-30152', 4 * 60, 'upload', T('2 samples are waiting for results', '২টি নমুনার রিপোর্ট বাকি'), T('Habibur Rahman (TSH), Jahangir Alam (creatinine, electrolytes).', 'হাবিবুর রহমান (টিএসএইচ), জাহাঙ্গীর আলম (ক্রিয়েটিনিন, ইলেক্ট্রোলাইট)।'), '/lab'),
-    n('n-22', 'facility:HS-30152', 5 * 60, 'offer', T('Winter heart check-up: 38 bookings', 'শীতকালীন হার্ট চেকআপ: ৩৮টি বুকিং'), T('Your offer has been seen 4,210 times.', 'আপনার অফার ৪,২১০ বার দেখা হয়েছে।'), '/offers'),
-    n('n-23', 'facility:HS-30152', 22 * 60, 'review', T('New 5★ review from Rahim U.', 'রহিম উ. ৫★ রিভিউ দিয়েছেন'), T('“My lipid report reached my Viora record the same afternoon…”', '“আমার লিপিড রিপোর্ট সেদিন বিকেলেই ভায়োরা রেকর্ডে…”'), '/facility/HS-30152', true),
   ]
 
   const appointments = [
@@ -1091,6 +839,55 @@ function todaySeed(now) {
   ]
 
   return { queue, uploads, notifications, appointments }
+}
+
+// Two antibiotic courses in the last three months, relative to today so the
+// repeat-antibiotic alert works whenever the demo is shown.
+function recentAntibiotics(now) {
+  const back = (days) => isoDate(now - days * 24 * HOUR)
+  const P = 'VR-2049-1187'
+  return [
+    rx('rah-ab1', P, back(64), {
+      src: 'doctor', doc: 'DR-10871', fac: 'HS-30011', title: T('Chest infection', 'বুকে সংক্রমণ'), dx: T('Lower respiratory tract infection', 'শ্বাসনালীর নিচের অংশে সংক্রমণ'),
+      complaints: T('Cough with yellow phlegm for 5 days.', '৫ দিন ধরে হলুদ কফসহ কাশি।'), vitals: { bp: '138/86', pulse: 88, temp: 100.4 },
+      meds: [m('Doxycycline', '100 mg', '1+0+1', 'after-meal', 7)], advice: [T('Finish the full course.', 'পুরো কোর্স শেষ করুন।')], tests: [],
+    }),
+    rx('rah-ab2', P, back(30), {
+      src: 'doctor', doc: 'DR-10871', fac: 'HS-30011', title: T('Urine infection', 'প্রস্রাবে সংক্রমণ'), dx: T('Urinary tract infection', 'মূত্রনালির সংক্রমণ'),
+      complaints: T('Burning while passing urine.', 'প্রস্রাবে জ্বালাপোড়া।'), vitals: { bp: '136/84', pulse: 80 },
+      meds: [m('Ciprofloxacin', '500 mg', '1+0+1', 'after-meal', 5)], advice: [T('Drink plenty of water.', 'প্রচুর পানি পান করুন।')], tests: [],
+    }),
+  ]
+}
+
+function careSeed(now) {
+  const ago = (mins) => new Date(now - mins * MIN).toISOString()
+  return {
+    assistants: [{ id: 'AS-10234', name: T('Sumon Ali', 'সুমন আলী'), doctorId: 'DR-10234', phone: '01711-440218' }],
+    admins: [{ id: 'AD-10001', name: T('Viora Admin', 'ভায়োরা অ্যাডমিন') }],
+    applications: [
+      { id: 'app-01', kind: 'doctor', at: ago(5 * 60), status: 'pending', name: T('Dr. Farhan Siddique', 'ডা. ফারহান সিদ্দিক'), license: 'A-63914', specialty: 'medicine', degrees: 'MBBS, FCPS (Part 1)', facilityId: 'HS-30087', fee: '700', password: 'doctor123' },
+      { id: 'app-02', kind: 'facility', at: ago(28 * 60), status: 'pending', name: T('Shyamoli Care Lab', 'শ্যামলী কেয়ার ল্যাব'), license: 'HSM-104482', type: 'diagnostic', phone: '01799-104482', area: 'mirpur', address: T('Ring Road, Shyamoli, Dhaka', 'রিং রোড, শ্যামলী, ঢাকা'), lat: 23.7746, lng: 90.3657, password: 'hospital123' },
+    ],
+    corrections: [
+      { id: 'cor-01', patientId: 'VR-4410-0915', recordId: 'mit-02', to: { kind: 'doctor', id: 'DR-10234' }, text: 'My weight was 56 kg, not 52.', at: ago(26 * 60), status: 'open', reply: null },
+    ],
+    emergencies: [
+      { id: 'em-01', doctorId: 'DR-10871', patientId: 'VR-0873-6624', reason: 'Brought unconscious to the emergency room, no family present.', at: ago(3 * 24 * 60), review: 'pending' },
+    ],
+    referrals: [
+      {
+        id: 'RF-2041', patientId: 'VR-7782-3051', fromDoctorId: 'DR-10234', fromFacilityId: 'HS-30011', toFacilityId: 'HS-30002', reason: T('Kidney function falling (eGFR 46). Needs a kidney specialist.', 'কিডনির কার্যক্ষমতা কমছে (eGFR ৪৬)। কিডনি বিশেষজ্ঞ প্রয়োজন।'),
+        status: 'accepted', steps: [{ status: 'sent', at: ago(2 * 24 * 60) }, { status: 'accepted', at: ago(26 * 60) }],
+      },
+      {
+        id: 'RF-2042', patientId: 'VR-0873-6624', fromDoctorId: 'DR-11655', fromFacilityId: 'HS-30405', toFacilityId: 'HS-30152', reason: T('HbA1c and eye check before the next visit.', 'পরের ভিজিটের আগে HbA1c ও চোখ পরীক্ষা।'),
+        status: 'sent', steps: [{ status: 'sent', at: ago(9 * 60) }],
+      },
+    ],
+    sms: [],
+    codeAttempts: {},
+  }
 }
 
 function accessSeed(now) {
@@ -1117,7 +914,6 @@ function accessSeed(now) {
 
 export function createSeed(now) {
   const today = isoDate(now)
-  const social = socialSeed(now)
   const day = todaySeed(now)
   const access = accessSeed(now)
   return {
@@ -1127,22 +923,16 @@ export function createSeed(now) {
     facilities: FACILITIES,
     doctors: DOCTORS,
     patients: PATIENTS.map((p) => ({ ...p, password: 'patient123' })),
-    passwords: { doctor: 'doctor123', facility: 'hospital123' },
-    records: [...rahimRecords(), ...familyRecords(), ...otherPatientRecords(today)],
+    passwords: { doctor: 'doctor123', facility: 'hospital123', assistant: 'assistant123', admin: 'admin123' },
+    records: [...rahimRecords(), ...recentAntibiotics(now), ...familyRecords(), ...otherPatientRecords(today)],
     shares: [],
     grants: access.grants,
     accessLog: access.accessLog,
-    posts: social.posts,
-    offers: social.offers,
-    campaigns: social.campaigns,
-    reviews: social.reviews,
     queue: day.queue,
     uploads: day.uploads,
     notifications: day.notifications,
     appointments: day.appointments,
-    follows: { 'patient:VR-2049-1187': ['doctor:DR-10234', 'doctor:DR-10871', 'doctor:DR-11402', 'facility:HS-30011', 'facility:HS-30152'] },
-    saved: { 'patient:VR-2049-1187': ['p-04'] },
     medLog: { 'VR-2049-1187': { [today]: ['Amlodipine'] } },
-    applications: [],
+    ...careSeed(now),
   }
 }

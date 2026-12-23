@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useLang } from '../lib/i18n.jsx'
 import { useNow } from '../lib/hooks.js'
 import { bookAppointment } from '../lib/actions.js'
-import { getFacility, specialtyLabel } from '../lib/selectors.js'
+import { getFacility, specialtyLabel, testPrice } from '../lib/selectors.js'
 import { LAB_TESTS } from '../data/catalog.js'
 import { cn, isoDate } from '../lib/utils.js'
 
@@ -25,7 +25,7 @@ function isFull(date, time) {
   return h % 5 === 0
 }
 
-function BookingBody({ onClose, doctor, facility, offer, preset }) {
+function BookingBody({ onClose, doctor, facility, tests = [] }) {
   const { L, t, date: fmtDate, time, money, n, digits } = useLang()
   const { db, update } = useData()
   const { user } = useAuth()
@@ -33,7 +33,7 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
   const [memberId, setMemberId] = useState(user.patient.id)
   const [day, setDay] = useState(null)
   const [slot, setSlot] = useState(null)
-  const [reason, setReason] = useState(offer ? t(offer.title) : preset?.length ? preset.map((k) => LAB_TESTS[k]?.short).join(', ') : '')
+  const [reason, setReason] = useState(tests.map((k) => LAB_TESTS[k]?.short).join(', '))
   const [home, setHome] = useState(false)
   const [done, setDone] = useState(null)
 
@@ -47,42 +47,38 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
       if (doctor) {
         const ch = doctor.chambers.find((c) => c.days.includes(d.getDay()))
         if (ch) out.push({ iso: isoDate(d.getTime()), d, chamber: ch })
-      } else if (offer?.eventDate) {
-        if (isoDate(d.getTime()) === offer.eventDate) out.push({ iso: offer.eventDate, d })
       } else {
         out.push({ iso: isoDate(d.getTime()), d })
       }
     }
     return out
-  }, [now, doctor, offer])
+  }, [now, doctor])
 
   const selectedDay = days.find((d) => d.iso === (day ?? days[0]?.iso))
   const slots = useMemo(() => {
     if (!selectedDay) return []
     const list = doctor
       ? slotsBetween(selectedDay.chamber.from, selectedDay.chamber.to, 15)
-      : offer?.eventTime
-        ? slotsBetween(offer.eventTime.split('–')[0], offer.eventTime.split('–')[1], 30)
-        : slotsBetween('07:30', '20:00', 30)
+      : slotsBetween('07:30', '20:00', 30)
     const isToday = selectedDay.iso === isoDate(now)
     const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes()
     return list.map((s) => {
       const [h, m] = s.split(':').map(Number)
       return { time: s, past: isToday && h * 60 + m <= nowMin + 10, full: isFull(selectedDay.iso, s) }
     })
-  }, [selectedDay, doctor, offer, now])
+  }, [selectedDay, doctor, now])
 
   const member = user.members.find((m) => m.id === memberId) || user.patient
   const seenBefore = doctor && db.records.some((r) => r.patientId === memberId && r.doctorId === doctor.id)
   const fee = doctor ? (seenBefore ? doctor.fee?.followUp : doctor.fee?.new) : null
-  const tests = offer ? offer.tests : []
-  const testTotal = offer ? offer.price : 0
+  const prices = doctor ? [] : tests.map((k) => ({ key: k, ...testPrice(facility, k) }))
+  const testTotal = prices.reduce((sum, p) => sum + p.price, 0)
   const total = doctor ? fee : testTotal + (home ? 200 : 0)
 
   const confirm = () => {
     const appt = update((draft, ts) =>
       bookAppointment(draft, ts, {
-        patientId: memberId, doctorId: doctor?.id || null, facilityId: doctor ? place?.id : facility.id, offerId: offer?.id || null,
+        patientId: memberId, doctorId: doctor?.id || null, facilityId: doctor ? place?.id : facility.id, 
         date: selectedDay.iso, time: slot, reason: { en: reason || 'Consultation', bn: reason || 'পরামর্শ' },
       }),
     )
@@ -92,14 +88,14 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
   if (done) {
     return (
       <div className="pb-2 text-center">
-        <span className="mx-auto grid size-16 place-items-center rounded-full bg-mint-50 text-mint-600 animate-pop">
+        <span className="mx-auto grid size-16 place-items-center rounded-full text-mint-600 shadow-card animate-pop">
           <CircleCheck className="size-9" />
         </span>
-        <h3 className="mt-4 text-[20px] font-extrabold text-ink-900">{doctor ? L('Serial booked', 'সিরিয়াল নিশ্চিত') : L('Test booked', 'টেস্ট বুক হয়েছে')}</h3>
-        <div className="mx-auto mt-4 max-w-sm rounded-2xl border border-ink-150 bg-ink-50 p-4 text-left">
+        <h3 className="mt-4 text-[20px] font-bold text-ink-900">{doctor ? L('Serial booked', 'সিরিয়াল নিশ্চিত') : L('Test booked', 'টেস্ট বুক হয়েছে')}</h3>
+        <div className="mx-auto mt-4 max-w-sm inset rounded-2xl p-4 text-left">
           {doctor && done.serial != null && (
             <p className="text-[13px] font-semibold text-ink-500">
-              {L('Serial', 'সিরিয়াল')} <span className="num ml-1 text-[28px] font-extrabold text-brand-700">#{digits(done.serial)}</span>
+              {L('Serial', 'সিরিয়াল')} <span className="num ml-1 text-[28px] font-bold text-brand-700">#{digits(done.serial)}</span>
             </p>
           )}
           <p className="mt-1 text-[15px] font-bold text-ink-900">{doctor ? t(doctor.name) : t(facility.name)}</p>
@@ -122,15 +118,15 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
 
   return (
     <div>
-      <div className="flex items-center gap-3 rounded-2xl border border-ink-150 p-3">
+      <div className="flex items-center gap-3 inset rounded-2xl p-3">
         {doctor ? <Avatar src={doctor.photo} name={doctor.name.en} size={48} verified /> : <Avatar name={facility.name.en} color={facility.color} short={facility.short} square size={48} />}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold text-ink-900">{doctor ? t(doctor.name) : offer ? t(offer.title) : t(facility.name)}</p>
-          <p className="truncate text-[13px] text-ink-500">{doctor ? `${t(specialtyLabel(doctor.specialty))} · ${t(place?.name)}` : t(facility.name)}</p>
+          <p className="truncate text-[15px] font-bold text-ink-900">{doctor ? t(doctor.name) : t(facility.name)}</p>
+          <p className="truncate text-[13px] text-ink-500">{doctor ? `${t(specialtyLabel(doctor.specialty))} · ${t(place?.name)}` : tests.map((k) => t(LAB_TESTS[k].name)).join(', ')}</p>
         </div>
         {total != null && (
           <div className="text-right">
-            <p className="num text-[17px] font-extrabold text-ink-900">{total === 0 ? L('Free', 'ফ্রি') : money(total)}</p>
+            <p className="num text-[17px] font-bold text-ink-900">{total === 0 ? L('Free', 'ফ্রি') : money(total)}</p>
             {doctor && <p className="text-[11.5px] text-ink-500">{seenBefore ? L('Follow-up fee', 'ফলো-আপ ফি') : L('New patient fee', 'নতুন রোগীর ফি')}</p>}
           </div>
         )}
@@ -139,9 +135,9 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
       {user.members.length > 1 && (
         <div className="mt-5">
           <p className="label">{L('Booking for', 'কার জন্য')}</p>
-          <div className="scroll-x">
+          <div className="scroll-x -mx-2 px-2 py-2">
             {user.members.map((m) => (
-              <button key={m.id} type="button" onClick={() => setMemberId(m.id)} className={cn('flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-[13px] font-semibold transition', m.id === memberId ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-ink-200 text-ink-700 hover:bg-ink-50')}>
+              <button key={m.id} type="button" onClick={() => setMemberId(m.id)} className={cn('flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-[13px] font-semibold transition', m.id === memberId ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card')}>
                 <Avatar name={m.name.en} size={26} />
                 {t(m.name).split(' ')[0]}
                 {m.id === user.account.id && <span className="text-ink-400">({L('me', 'আমি')})</span>}
@@ -156,13 +152,13 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
         {days.length === 0 ? (
           <p className="text-[14px] text-ink-500">{L('No days available in the next two weeks.', 'আগামী দুই সপ্তাহে কোনো দিন খালি নেই।')}</p>
         ) : (
-          <div className="scroll-x">
+          <div className="scroll-x -mx-2 px-2 py-2">
             {days.map((d) => {
               const active = d.iso === selectedDay?.iso
               return (
-                <button key={d.iso} type="button" onClick={() => { setDay(d.iso); setSlot(null) }} className={cn('flex w-[68px] shrink-0 flex-col items-center rounded-2xl border py-2.5 transition', active ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-800 hover:border-ink-300')}>
+                <button key={d.iso} type="button" onClick={() => { setDay(d.iso); setSlot(null) }} className={cn('flex w-[68px] shrink-0 flex-col items-center rounded-2xl border py-2.5 transition', active ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-800 shadow-card')}>
                   <span className={cn('text-[12px] font-semibold', active ? 'text-white/80' : 'text-ink-500')}>{d.iso === isoDate(now) ? L('Today', 'আজ') : fmtDate(d.iso, 'wd')}</span>
-                  <span className="num text-[20px] leading-tight font-extrabold">{n(d.d.getDate())}</span>
+                  <span className="num text-[20px] leading-tight font-bold">{n(d.d.getDate())}</span>
                 </button>
               )
             })}
@@ -182,7 +178,7 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
                 onClick={() => setSlot(s.time)}
                 className={cn(
                   'h-10 rounded-xl border text-[13px] font-semibold transition',
-                  slot === s.time ? 'border-brand-600 bg-brand-50 text-brand-800 ring-2 ring-brand-600/20' : 'border-ink-200 text-ink-700 hover:border-ink-300',
+                  slot === s.time ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card',
                   (s.past || s.full) && 'border-ink-100 bg-ink-50 text-ink-300 line-through hover:border-ink-100',
                 )}
               >
@@ -193,22 +189,8 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
         </div>
       )}
 
-      {offer && tests.length > 0 && (
-        <div className="mt-5 rounded-2xl border border-ink-150">
-          {tests.map((k) => (
-            <div key={k} className="flex items-center justify-between border-b border-ink-100 px-3.5 py-2.5 text-[13.5px] last:border-0">
-              <span className="text-ink-700">{t(LAB_TESTS[k].name)}</span>
-              <span className="num text-ink-400 line-through">{facility.tests[k] ? money(facility.tests[k]) : ''}</span>
-            </div>
-          ))}
-          <div className="flex items-center justify-between bg-ink-50 px-3.5 py-2.5 text-[14px] font-bold">
-            <span>{L('Offer price', 'অফার মূল্য')}</span>
-            <span className="num text-mint-700">{testTotal === 0 ? L('Free', 'ফ্রি') : money(testTotal)}</span>
-          </div>
-        </div>
-      )}
-      {!doctor && !offer?.eventDate && (
-        <button type="button" onClick={() => setHome((v) => !v)} className={cn('mt-3 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition', home ? 'border-brand-600 bg-brand-50' : 'border-ink-200 hover:bg-ink-50')}>
+      {!doctor && (
+        <button type="button" onClick={() => setHome((v) => !v)} className={cn('mt-3 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition', home ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent shadow-card')}>
           <Home className="size-5 text-brand-700" />
           <span className="flex-1 text-[14px] font-semibold text-ink-800">{L('Home sample collection', 'বাসা থেকে নমুনা সংগ্রহ')}</span>
           <Badge tone="ink">+{money(200)}</Badge>
@@ -232,13 +214,13 @@ function BookingBody({ onClose, doctor, facility, offer, preset }) {
   )
 }
 
-export default function BookingSheet({ open, onClose, doctor, facility, offer, tests }) {
+export default function BookingSheet({ open, onClose, doctor, facility, tests }) {
   const { L } = useLang()
   const { user } = useAuth()
   if (!open || user?.role !== 'patient') return null
   return (
     <Modal open onClose={onClose} title={doctor ? L('Book a serial', 'সিরিয়াল নিন') : L('Book a test', 'টেস্ট বুক করুন')} size="lg">
-      <BookingBody onClose={onClose} doctor={doctor} facility={facility} offer={offer} preset={tests} />
+      <BookingBody onClose={onClose} doctor={doctor} facility={facility} tests={tests} />
     </Modal>
   )
 }

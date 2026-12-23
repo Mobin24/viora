@@ -51,7 +51,7 @@ function dayPartBn(h) {
   return 'রাত'
 }
 
-function makeI18n(lang, setLang) {
+export function makeI18n(lang, setLang) {
   const bn = lang === 'bn'
   const digits = (s) => (bn ? toBnDigits(s) : String(s))
 

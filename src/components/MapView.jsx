@@ -80,7 +80,7 @@ export function FacilityPopup({ facility, now }) {
         {state.always ? tr('Open 24 hours', '২৪ ঘণ্টা খোলা') : state.open ? tr('Open now', 'এখন খোলা') : tr('Closed now', 'এখন বন্ধ')}
       </p>
       <div className="mt-3 flex gap-2">
-        <Link to={`/facility/${facility.id}`} className="inline-flex h-8 flex-1 items-center justify-center rounded-lg bg-brand-600 text-[12.5px] font-semibold !text-white hover:bg-brand-700">
+        <Link to={`/facility/${facility.id}`} className="inline-flex h-8 flex-1 items-center justify-center button button--primary text-[12.5px]">
           {tr('View', 'দেখুন')}
         </Link>
         <a href={googleDirections(facility.lat, facility.lng)} target="_blank" rel="noreferrer" className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-ink-200 text-[12.5px] font-semibold !text-ink-800 hover:bg-ink-50">

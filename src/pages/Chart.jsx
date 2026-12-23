@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { TriangleAlert, Pill, FlaskConical, Activity, Sparkles, FilePlus2, Lock, Clock, History, Pencil, ArrowRight, KeyRound, Phone, HeartPulse, Users, Plus } from 'lucide-react'
+import { TriangleAlert, Pill, FlaskConical, Activity, Sparkles, FilePlus2, Lock, Clock, History, Pencil, ArrowRight, KeyRound, Phone, HeartPulse, Users, Plus, Send, EyeOff, MessageCircle } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { AiChat, SourceLinks } from '../components/ai.jsx'
 import { BpChart, LabChart } from '../components/charts.jsx'
 import { RecordBody, RecordHeader, RecordRow } from '../components/records.jsx'
+import { ReferModal } from '../components/care.jsx'
 import { Avatar, Badge, Button, Chip, EmptyState, Modal, Ring, SectionTitle, Tabs } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useData } from '../lib/store.jsx'
@@ -34,13 +35,16 @@ function Chart() {
   const now = useNow(1000)
   const [tab, setTab] = useState('overview')
   const [filter, setFilter] = useState('all')
+  const [referring, setReferring] = useState(false)
   const patient = getPatient(db, pid)
   const grant = patient ? liveGrantFor(db, user.id, pid, now) : null
   useDocumentTitle(patient ? t(patient.name) : L('Patient', 'রোগী'))
 
   // Snapshot is recomputed when the data changes, not every clock tick.
   const minute = Math.floor(now / MIN)
-  const snap = useMemo(() => (patient && grant ? snapshotWithDb(db, pid, minute * MIN) : null), [db, pid, minute, patient, grant])
+  // Records the patient has hidden never reach this page, only their number.
+  const hidden = db.records.filter((r) => r.patientId === pid && r.hidden).length
+  const snap = useMemo(() => (patient && grant ? snapshotWithDb({ ...db, records: db.records.filter((r) => !r.hidden) }, pid, minute * MIN) : null), [db, pid, minute, patient, grant])
   const cs = snap ? clinicalSummary(snap, lang, user.id) : null
 
   if (!patient) return <div className="mx-auto max-w-xl px-4 py-16"><div className="card"><EmptyState title={L('Patient not found', 'রোগী পাওয়া যায়নি')} action={<Button to="/doctor">{L('Back to patients', 'রোগীর তালিকায়')}</Button>} /></div></div>
@@ -62,7 +66,8 @@ function Chart() {
 
   const left = new Date(grant.expiresAt).getTime() - now
   const total = new Date(grant.expiresAt).getTime() - new Date(grant.grantedAt).getTime()
-  const openRecord = rid ? getRecord(db, rid) : null
+  const found = rid ? getRecord(db, rid) : null
+  const openRecord = found && !found.hidden ? found : null
   const linkBase = `/chart/${pid}/r`
   const records = snap.records.filter((r) => filter === 'all' || r.type === filter)
   const labKeys = Object.keys(snap.labs).filter((k) => snap.labs[k].filter((x) => typeof x.value === 'number').length > 1 && paramDef(k))
@@ -74,7 +79,7 @@ function Chart() {
         <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
           <Avatar src={patient.photo} name={patient.name.en} size={56} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[21px] font-extrabold tracking-tight text-ink-900">{t(patient.name)}</h1>
+            <h1 className="text-[21px] font-bold tracking-tight text-ink-900">{t(patient.name)}</h1>
             <p className="text-[13.5px] text-ink-500">
               {patient.sex === 'M' ? L('Male', 'পুরুষ') : L('Female', 'নারী')}, {n(patientAge(patient.dob, now))} · {L('Blood', 'রক্ত')} <b className="text-alert-600">{patient.blood}</b> · <span className="font-mono">{patient.id}</span>
               {patient.weightKg && <> · {n(patient.weightKg)} kg</>}
@@ -92,13 +97,14 @@ function Chart() {
               <p className="num text-[15px] font-bold text-ink-900">{clock(left)}</p>
             </div>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button variant="ghost" className="max-sm:flex-1" onClick={() => { update((d, at) => endGrant(d, at, grant.id, 'doctor')); toast(L('Record closed', 'রেকর্ড বন্ধ হয়েছে')); navigate('/doctor') }}>{L('Close', 'বন্ধ')}</Button>
+            <Button variant="secondary" icon={Send} className="max-sm:flex-1" onClick={() => setReferring(true)}>{L('Refer', 'রেফার')}</Button>
             <Button icon={FilePlus2} className="max-sm:flex-1" to={`/chart/${pid}/prescribe`}>{L('Prescribe', 'প্রেসক্রিপশন')}</Button>
           </div>
         </div>
         <Tabs
-          className="px-2"
+          className="!mx-0 px-4 pb-4"
           value={tab}
           onChange={setTab}
           items={[
@@ -106,17 +112,21 @@ function Chart() {
             { value: 'timeline', label: L('Timeline', 'টাইমলাইন'), count: snap.records.length, icon: History },
             { value: 'meds', label: L('Medicines', 'ওষুধ'), icon: Pill },
             { value: 'tests', label: L('Tests', 'পরীক্ষা'), icon: FlaskConical },
-            { value: 'ask', label: L('Ask AI', 'এআই'), icon: Sparkles },
+            { value: 'ask', label: L('Ask AI', 'এআই'), icon: MessageCircle },
           ]}
         />
       </div>
+
+      {hidden > 0 && (
+        <p className="mt-4 flex items-center gap-2 rounded-2xl bg-honey-50 px-4 py-3 text-[14px] text-honey-800"><EyeOff className="size-4 shrink-0" />{L(`${hidden} record hidden by the patient. Ask them if you need it.`, `রোগী ${n(hidden)}টি রেকর্ড লুকিয়ে রেখেছেন। দরকার হলে জিজ্ঞেস করুন।`)}</p>
+      )}
 
       {tab === 'overview' && (
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 space-y-5">
             {cs.alerts.length > 0 && (
               <section className="rounded-2xl border border-alert-200 bg-alert-50 p-4">
-                <p className="mb-2 flex items-center gap-2 text-[14px] font-extrabold tracking-wide text-alert-700 uppercase"><TriangleAlert className="size-4" />{L('Alerts', 'সতর্কতা')}</p>
+                <p className="mb-2 flex items-center gap-2 text-[14px] font-bold tracking-wide text-alert-700 uppercase"><TriangleAlert className="size-4" />{L('Alerts', 'সতর্কতা')}</p>
                 <ul className="space-y-2.5">
                   {cs.alerts.map((a, i) => (
                     <li key={i} className="text-[14px] text-alert-900">
@@ -153,20 +163,20 @@ function Chart() {
                 <SectionTitle title={L('Key results', 'গুরুত্বপূর্ণ ফল')} action={<button onClick={() => setTab('tests')} className="text-[13px] font-semibold text-brand-700 hover:underline">{L('Trends', 'ট্রেন্ড')}</button>} />
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {cs.results.map((r) => (
-                    <Link key={r.key} to={`${linkBase}/${r.sources[0]}`} className="rounded-xl bg-ink-50 p-3 hover:bg-ink-100">
+                    <Link key={r.key} to={`${linkBase}/${r.sources[0]}`} className="inset rounded-xl p-3 hover:bg-ink-100">
                       <p className="truncate text-[12px] text-ink-500">{r.name}</p>
                       <p className="mt-0.5 flex items-baseline gap-1">
-                        <span className={cn('num text-[19px] font-extrabold', r.flag ? 'text-alert-600' : 'text-ink-900')}>{typeof r.value === 'number' ? n(r.value) : r.value}</span>
+                        <span className={cn('num text-[19px] font-bold', r.flag ? 'text-alert-600' : 'text-ink-900')}>{typeof r.value === 'number' ? n(r.value) : r.value}</span>
                         <span className="text-[11.5px] text-ink-400">{r.unit}</span>
-                        {r.flag && <span className="text-[10.5px] font-extrabold text-alert-600">{r.flag}</span>}
+                        {r.flag && <span className="text-[10.5px] font-bold text-alert-600">{r.flag}</span>}
                       </p>
                       <p className="text-[11.5px] text-ink-400">{date(r.date, 'month')}{r.prev !== undefined && typeof r.prev === 'number' ? ` · ${L('prev', 'আগে')} ${n(r.prev)}` : ''}</p>
                     </Link>
                   ))}
                   {cs.bpLast && (
-                    <div className="rounded-xl bg-ink-50 p-3">
+                    <div className="inset rounded-xl p-3">
                       <p className="text-[12px] text-ink-500">{L('Blood pressure', 'রক্তচাপ')}</p>
-                      <p className="num mt-0.5 text-[19px] font-extrabold text-ink-900">{n(cs.bpLast.sys)}/{n(cs.bpLast.dia)}</p>
+                      <p className="num mt-0.5 text-[19px] font-bold text-ink-900">{n(cs.bpLast.sys)}/{n(cs.bpLast.dia)}</p>
                       <p className="text-[11.5px] text-ink-400">{date(cs.bpLast.date, 'month')}</p>
                     </div>
                   )}
@@ -180,7 +190,7 @@ function Chart() {
               <SectionTitle title={L('Current medicines', 'এখনকার ওষুধ')} />
               <ul className="space-y-2">
                 {cs.meds.map((m, i) => (
-                  <li key={i} className="rounded-xl bg-ink-50 px-3 py-2 text-[13.5px]">
+                  <li key={i} className="inset rounded-xl px-3 py-2 text-[13.5px]">
                     <p className="font-semibold text-ink-900">{m.text}</p>
                     <p className="text-[12px] text-ink-500">{m.chronic ? L(`Long-term · since ${date(m.since, 'month')}`, `দীর্ঘমেয়াদি · ${date(m.since, 'month')} থেকে`) : L('Short course', 'স্বল্প কোর্স')}</p>
                   </li>
@@ -213,7 +223,7 @@ function Chart() {
 
       {tab === 'timeline' && (
         <div className="card mt-5 overflow-hidden">
-          <div className="scroll-x gap-1.5 border-b border-ink-100 p-3">
+          <div className="scroll-x gap-2.5 p-4">
             <Chip active={filter === 'all'} onClick={() => setFilter('all')} count={snap.records.length}>{L('All', 'সব')}</Chip>
             {Object.keys(RECORD_TYPES).filter((k) => snap.records.some((r) => r.type === k)).map((k) => (
               <Chip key={k} active={filter === k} onClick={() => setFilter(k)} count={snap.records.filter((r) => r.type === k).length}>{t(RECORD_TYPES[k])}</Chip>
@@ -254,6 +264,7 @@ function Chart() {
         </section>
       )}
 
+      {referring && <ReferModal patientId={pid} doctorId={user.id} onClose={() => setReferring(false)} />}
       <Modal open={!!openRecord} onClose={() => navigate(`/chart/${pid}`, { replace: true })} size="2xl" title={L('Record', 'রেকর্ড')}>
         {openRecord && openRecord.patientId === pid && (
           <div className="space-y-5">

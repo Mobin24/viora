@@ -1,5 +1,5 @@
-import { LAB_TESTS, SPECIALTIES } from '../data/catalog.js'
-import { DAY, haversineKm, sortByDateDesc, clamp } from './utils.js'
+import { HOME_LOCATION, LAB_TESTS, SPECIALTIES } from '../data/catalog.js'
+import { haversineKm, sortByDateDesc } from './utils.js'
 
 export const userKey = (kind, id) => `${kind}:${id}`
 
@@ -7,13 +7,6 @@ export const getDoctor = (db, id) => db.doctors.find((d) => d.id === id) || null
 export const getFacility = (db, id) => db.facilities.find((f) => f.id === id) || null
 export const getPatient = (db, id) => db.patients.find((p) => p.id === id) || null
 export const getRecord = (db, id) => db.records.find((r) => r.id === id) || null
-export const getOffer = (db, id) => db.offers.find((o) => o.id === id) || null
-
-export const VIORA_DESK = {
-  kind: 'viora', id: 'viora',
-  name: { en: 'Viora Health Desk', bn: 'ভায়োরা হেলথ ডেস্ক' },
-  sub: { en: 'Official · Health tips & updates', bn: 'অফিশিয়াল · স্বাস্থ্য পরামর্শ ও আপডেট' },
-}
 
 const FACILITY_TYPE = {
   hospital: { en: 'Hospital', bn: 'হাসপাতাল' },
@@ -23,10 +16,9 @@ const FACILITY_TYPE = {
 export const facilityTypeLabel = (type) => FACILITY_TYPE[type] || FACILITY_TYPE.clinic
 export const specialtyLabel = (key) => SPECIALTIES[key] || { en: key, bn: key }
 
-// A uniform description of whoever is behind a post, comment, review or log line.
+// A uniform description of whoever is behind a log line or the signed-in user.
 export function actorInfo(db, actor) {
   if (!actor) return null
-  if (actor.kind === 'viora') return { ...VIORA_DESK, link: null, verified: true }
   if (actor.kind === 'doctor') {
     const d = getDoctor(db, actor.id)
     if (!d) return null
@@ -46,6 +38,15 @@ export function actorInfo(db, actor) {
       sub: { en: `${type.en} · ${f.address.en.split(',').slice(-2, -1)[0]?.trim() ?? ''}`, bn: `${type.bn} · ${f.address.bn.split(',').slice(-2, -1)[0]?.trim() ?? ''}` },
       link: `/facility/${f.id}`,
     }
+  }
+  if (actor.kind === 'assistant') {
+    const a = db.assistants.find((x) => x.id === actor.id)
+    const d = a && getDoctor(db, a.doctorId)
+    return a ? { kind: 'assistant', id: a.id, name: a.name, photo: null, sub: { en: `Assistant to ${d?.name.en}`, bn: `${d?.name.bn}-এর সহকারী` }, link: null } : null
+  }
+  if (actor.kind === 'admin') {
+    const a = db.admins.find((x) => x.id === actor.id)
+    return a ? { kind: 'admin', id: a.id, name: a.name, photo: null, sub: { en: 'Platform admin', bn: 'প্ল্যাটফর্ম অ্যাডমিন' }, link: null } : null
   }
   if (actor.kind === 'patient') {
     const p = getPatient(db, actor.id)
@@ -125,56 +126,26 @@ export function labFlags(record) {
 }
 
 // ---------------------------------------------------------------------------
-// Ratings, follows, offers, places
+// Places & prices
 // ---------------------------------------------------------------------------
-export function reviewsFor(db, kind, id) {
-  return db.reviews.filter((r) => r.target.kind === kind && r.target.id === id).sort((a, b) => b.at.localeCompare(a.at))
-}
-
-export function ratingOf(db, kind, id) {
-  const base = (kind === 'doctor' ? getDoctor(db, id) : getFacility(db, id))?.rating ?? { avg: 0, count: 0 }
-  const extra = reviewsFor(db, kind, id).filter((r) => r.added)
-  const sum = base.avg * base.count + extra.reduce((s, r) => s + r.rating, 0)
-  const count = base.count + extra.length
-  return { avg: count ? sum / count : 0, count }
-}
-
-export function isFollowing(db, viewerKey, targetKey) {
-  return !!db.follows[viewerKey]?.includes(targetKey)
-}
-
-export function followerCount(db, kind, id) {
-  const base = (kind === 'doctor' ? getDoctor(db, id) : getFacility(db, id))?.followers ?? 0
-  const key = `${kind}:${id}`
-  const added = Object.values(db.follows).filter((list) => list.includes(key)).length
-  return base + added
-}
-
-export function offerIsLive(offer, now) {
-  if (offer.status !== 'active') return false
-  if (!offer.validUntil) return true
-  const end = new Date(`${offer.validUntil}T23:59:59`).getTime()
-  return end >= now
-}
-
-export function liveOffers(db, now) {
-  return db.offers.filter((o) => offerIsLive(o, now)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-}
-
-export function discountPct(offer) {
-  if (!offer.was) return 0
-  return Math.round((1 - offer.price / offer.was) * 100)
-}
-
 export function withDistance(list, loc) {
   return list.map((f) => ({ ...f, km: haversineKm(loc, f) })).sort((a, b) => a.km - b.km)
 }
 
-export function testPriceList(db, testKey) {
+// What a lab charges for a test after its own discount, if it has one.
+export function testPrice(facility, testKey) {
+  const list = facility.tests[testKey]
+  if (list == null) return null
+  const off = facility.offerPct?.[testKey] || 0
+  return { price: off ? Math.round((list * (100 - off)) / 100 / 5) * 5 : list, was: off ? list : null, off }
+}
+
+// Sorted by final price or by distance only: a discount never lifts a lab.
+export function testPriceList(db, testKey, { sort = 'price', loc = HOME_LOCATION } = {}) {
   return db.facilities
-    .filter((f) => f.tests[testKey])
-    .map((f) => ({ facility: f, price: f.tests[testKey] }))
-    .sort((a, b) => a.price - b.price)
+    .filter((f) => f.tests[testKey] != null)
+    .map((f) => ({ facility: f, km: haversineKm(loc, f), ...testPrice(f, testKey) }))
+    .sort((a, b) => (sort === 'distance' ? a.km - b.km : a.price - b.price || a.km - b.km))
 }
 
 // Next day the doctor sits in a chamber, starting today.
@@ -215,7 +186,7 @@ export function liveGrantsOfDoctor(db, doctorId, now) {
 }
 
 // ---------------------------------------------------------------------------
-// Notifications & ads
+// Notifications
 // ---------------------------------------------------------------------------
 export function notificationsFor(db, key) {
   return db.notifications.filter((n) => n.to === key).sort((a, b) => b.at.localeCompare(a.at))
@@ -225,21 +196,29 @@ export function unreadCount(db, key) {
   return db.notifications.filter((n) => n.to === key && !n.read).length
 }
 
-export function campaignStats(c, now) {
-  const start = new Date(c.startAt).getTime()
-  const stop = c.status === 'paused' && c.pausedAt ? new Date(c.pausedAt).getTime() : now
-  const elapsed = clamp((stop - start) / DAY, 0, c.days)
-  const reachPerTaka = 7.6 + (c.radiusKm || 3) * 0.35
-  const impressions = Math.round(c.budget * elapsed * reachPerTaka)
-  const clicks = Math.round(impressions * 0.031)
-  const bookings = Math.round(clicks * 0.12)
-  const spent = Math.round(c.budget * elapsed)
-  const ended = (now - start) / DAY >= c.days
-  return { impressions, clicks, bookings, spent, ended, progress: elapsed / c.days }
+// ---------------------------------------------------------------------------
+// Care: prescriptions, referrals, corrections
+// ---------------------------------------------------------------------------
+export const prescriptionsBy = (db, doctorId) => sortByDateDesc(db.records.filter((r) => r.type === 'prescription' && r.src === 'doctor' && r.doctorId === doctorId), 'date')
+
+// Short code printed under the QR of every signed prescription.
+export function rxCode(record) {
+  let h = 7
+  for (const ch of record.id + record.patientId) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return `RX-${h.toString(36).toUpperCase().padStart(7, '0').slice(-7)}`
+}
+export const findRxByCode = (db, code) => {
+  const c = String(code || '').trim().toUpperCase().replace(/^RX-?/, 'RX-')
+  return db.records.find((r) => r.type === 'prescription' && r.src === 'doctor' && r.doctorId && rxCode(r) === c) || null
 }
 
-export function estimateReach(budget, days, radiusKm, areas = 1) {
-  const reachPerTaka = 7.6 + radiusKm * 0.35
-  const base = budget * days * reachPerTaka
-  return { low: Math.round(base * 0.82), high: Math.round(base * (1.12 + areas * 0.03)) }
+export const REFERRAL_STEPS = ['sent', 'accepted', 'arrived', 'done']
+export const REFERRAL_LABEL = {
+  sent: { en: 'Sent', bn: 'পাঠানো হয়েছে' },
+  accepted: { en: 'Accepted', bn: 'গ্রহণ করেছে' },
+  arrived: { en: 'Patient arrived', bn: 'রোগী পৌঁছেছেন' },
+  done: { en: 'Seen', bn: 'দেখা হয়েছে' },
 }
+
+// Records only the author, not the patient, may remove.
+export const isSelfAdded = (r) => ['self', 'scan'].includes(r.src)

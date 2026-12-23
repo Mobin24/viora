@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
-import { ShieldCheck, KeyRound, Clock, X, CircleCheck, Copy, Eye, FilePlus2, Pencil, Upload, Lock, Trash2, BellRing, RefreshCw, MonitorSmartphone } from 'lucide-react'
+import { ShieldCheck, KeyRound, Clock, X, CircleCheck, Copy, Eye, FilePlus2, Pencil, Upload, Lock, Trash2, BellRing, RefreshCw, MonitorSmartphone, EyeOff, Siren } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { Avatar, Badge, Button, EmptyState, InfoNote, PageHeader, Ring, SectionTitle } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
@@ -83,9 +83,9 @@ function Share() {
             {user.members.length > 1 && (
               <div className="border-b border-ink-100 p-4">
                 <p className="label mb-2">{L('Whose record?', 'কার রেকর্ড?')}</p>
-                <div className="scroll-x gap-2">
+                <div className="scroll-x -mx-2 gap-2.5 px-2 py-2">
                   {user.members.map((m) => (
-                    <button key={m.id} onClick={() => setMember(m.id)} className={cn('flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-[13.5px] font-semibold', m.id === memberId ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-700')}>
+                    <button key={m.id} onClick={() => setMember(m.id)} className={cn('flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-[13.5px] font-semibold', m.id === memberId ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card')}>
                       <Avatar src={m.photo} name={m.name.en} size={28} />
                       {m.id === user.account.id ? L('Me', 'আমি') : t(m.name).split(' ')[0]}
                     </button>
@@ -97,7 +97,7 @@ function Share() {
             {justUsed && usedGrant ? (
               <div className="p-6 text-center">
                 <span className="mx-auto grid size-16 place-items-center rounded-full bg-mint-100 text-mint-600 animate-pop"><CircleCheck className="size-9" /></span>
-                <p className="mt-4 text-[19px] font-extrabold text-ink-900">{L(`${getDoctor(db, share.usedBy).name.en} opened the record`, `${getDoctor(db, share.usedBy).name.bn} রেকর্ড খুলেছেন`)}</p>
+                <p className="mt-4 text-[19px] font-bold text-ink-900">{L(`${getDoctor(db, share.usedBy).name.en} opened the record`, `${getDoctor(db, share.usedBy).name.bn} রেকর্ড খুলেছেন`)}</p>
                 <p className="mt-1 text-[14px] text-ink-500">{L(`Access ends in ${dur((new Date(usedGrant.expiresAt).getTime() - now) / MIN)}.`, `অ্যাক্সেস শেষ হবে ${dur((new Date(usedGrant.expiresAt).getTime() - now) / MIN)} পর।`)}</p>
                 <div className="mt-5 flex justify-center gap-2">
                   <Button variant="secondary" icon={RefreshCw} onClick={create}>{L('New code', 'নতুন কোড')}</Button>
@@ -106,14 +106,14 @@ function Share() {
               </div>
             ) : shareLive ? (
               <div className="grid gap-6 p-5 sm:grid-cols-[auto_1fr] sm:p-6">
-                <div className="mx-auto rounded-2xl border border-ink-150 bg-white p-3">
-                  <QRCodeSVG value={`https://viora.health/open?pid=${memberId}&code=${share.code}`} size={168} fgColor="#0b2b33" level="M" />
+                <div className="mx-auto inset rounded-2xl bg-canvas p-3">
+                  <QRCodeSVG value={`${window.location.origin}/open?pid=${memberId}&code=${share.code}`} size={168} fgColor="#0b2b33" level="M" />
                 </div>
                 <div className="min-w-0 text-center sm:text-left">
                   <p className="eyebrow">{L('One-time code', 'এককালীন কোড')}</p>
                   <button
                     onClick={async () => { await copyText(share.code); toast(L('Code copied', 'কোড কপি হয়েছে')) }}
-                    className="mt-1 inline-flex items-center gap-3 font-mono text-[44px] leading-none font-extrabold tracking-[0.12em] text-ink-900 sm:text-[52px]"
+                    className="mt-1 inline-flex items-center gap-3 font-mono text-[44px] leading-none font-bold tracking-[0.12em] text-ink-900 sm:text-[52px]"
                     aria-label={L('Copy code', 'কোড কপি')}
                   >
                     {digits(share.code.slice(0, 3))}<span className="text-ink-300">·</span>{digits(share.code.slice(3))}
@@ -152,7 +152,7 @@ function Share() {
                 <p className="text-[16px] font-bold text-ink-900">{L('How long may the doctor see it?', 'ডাক্তার কতক্ষণ দেখতে পারবেন?')}</p>
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   {DURATIONS.map((m) => (
-                    <button key={m} onClick={() => setMinutes(m)} className={cn('rounded-xl border py-3 text-[15px] font-bold transition', minutes === m ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-800 hover:border-ink-300')}>
+                    <button key={m} onClick={() => setMinutes(m)} className={cn('rounded-xl border py-3 text-[15px] font-bold transition', minutes === m ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-800 shadow-card')}>
                       {m < 60 ? L(`${m} min`, `${n(m)} মি.`) : L(`${m / 60} hr`, `${n(m / 60)} ঘ.`)}
                     </button>
                   ))}
@@ -178,7 +178,7 @@ function Share() {
                 const left = new Date(g.expiresAt).getTime() - now
                 const total = new Date(g.expiresAt).getTime() - new Date(g.grantedAt).getTime()
                 return (
-                  <div key={g.id} className="flex items-center gap-3 rounded-2xl bg-ink-50 p-3">
+                  <div key={g.id} className="flex items-center gap-3 inset rounded-2xl p-3">
                     <Ring value={left / total} size={48} stroke={4} tone={left < 5 * MIN ? 'alert' : 'mint'}>
                       <Avatar src={d.photo} name={d.name.en} size={36} />
                     </Ring>
@@ -214,6 +214,9 @@ const ACTION = {
   edited: { icon: Pencil, en: 'updated a prescription', bn: 'প্রেসক্রিপশন হালনাগাদ করেছেন', tone: 'bg-iris-100 text-iris-700' },
   uploaded: { icon: Upload, en: 'sent a report', bn: 'রিপোর্ট পাঠিয়েছেন', tone: 'bg-honey-100 text-honey-700' },
   revoked: { icon: Lock, en: 'stopped access', bn: 'অ্যাক্সেস বন্ধ করেছেন', tone: 'bg-alert-100 text-alert-700' },
+  hidden: { icon: EyeOff, en: 'hid a record from doctors', bn: 'একটি রেকর্ড লুকিয়েছেন', tone: 'bg-honey-100 text-honey-700' },
+  unhidden: { icon: Eye, en: 'showed a hidden record again', bn: 'লুকানো রেকর্ড আবার দেখিয়েছেন', tone: 'bg-mint-100 text-mint-700' },
+  emergency: { icon: Siren, en: 'used emergency access', bn: 'জরুরি অ্যাক্সেস ব্যবহার করেছেন', tone: 'bg-alert-100 text-alert-700' },
   deleted: { icon: Trash2, en: 'deleted a record', bn: 'একটি রেকর্ড মুছেছেন', tone: 'bg-ink-150 text-ink-700' },
 }
 
@@ -227,13 +230,14 @@ export function LogItem({ item, now, multi }) {
   const p = multi ? getPatient(db, item.patientId) : null
   return (
     <li className="relative flex gap-3">
-      <span className={cn('relative z-10 grid size-10 shrink-0 place-items-center rounded-full ring-4 ring-white', a.tone)}><a.icon className="size-[18px]" /></span>
+      <span className={cn('relative z-10 grid size-10 shrink-0 place-items-center rounded-full ring-4 ring-canvas', a.tone)}><a.icon className="size-[18px]" /></span>
       <div className="min-w-0 flex-1 pt-0.5 text-[13.5px]">
         <p className="text-ink-700">
           <b className="text-ink-900">{t(info?.name)}</b> {L(a.en, a.bn)}
           {target && <> {L('for', '')} <b>{t(target.name)}</b></>}
           {p && <Badge size="xs" tone="ink" className="ml-1.5 align-middle">{t(p.name).split(' ')[0]}</Badge>}
         </p>
+        {item.reason && <p className="text-ink-600">{item.reason}</p>}
         {record && <Link to={`/records/${record.id}`} className="block truncate text-brand-700 hover:underline">{t(recordTitle(record))}</Link>}
         <p className="text-[12px] text-ink-400">{rel(item.at, now)}{item.minutes ? ` · ${L('viewed for', 'দেখেছেন')} ${dur(item.minutes)}` : ''}</p>
       </div>

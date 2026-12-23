@@ -260,3 +260,15 @@ export const INTERESTS = [
 
 // Default demo location: Mirpur 10 roundabout, Dhaka.
 export const HOME_LOCATION = { lat: 23.8069, lng: 90.3687, label: { en: 'Mirpur 10, Dhaka', bn: 'মিরপুর ১০, ঢাকা' } }
+
+// One-click starting points for common visits. The doctor edits and signs;
+// every template still goes through the allergy and interaction checks.
+const tm = (drug, strength, dose, timing, days) => ({ drug, strength, dose, timing, days, ongoing: false })
+export const RX_TEMPLATES = [
+  { id: 'fever', name: { en: 'Viral fever', bn: 'ভাইরাল জ্বর' }, dx: 'Viral fever', meds: [tm('Paracetamol', '500 mg', '1+1+1', 'after-meal', 5)], advice: 'Rest and plenty of fluids\nCome back if fever lasts more than 3 days' },
+  { id: 'cold', name: { en: 'Cold and cough', bn: 'সর্দি-কাশি' }, dx: 'Common cold', meds: [tm('Fexofenadine', '120 mg', '0+0+1', 'at-night', 7), tm('Paracetamol', '500 mg', '1+1+1', 'as-needed', 5)], advice: 'Warm saline gargle 3 times a day' },
+  { id: 'throat', name: { en: 'Throat infection', bn: 'গলার সংক্রমণ' }, dx: 'Acute bacterial tonsillitis', meds: [tm('Amoxicillin', '500 mg', '1+1+1', 'after-meal', 7), tm('Paracetamol', '500 mg', '1+1+1', 'as-needed', 3)], advice: 'Finish the full course\nWarm saline gargle' },
+  { id: 'gastritis', name: { en: 'Gastritis', bn: 'গ্যাস্ট্রিক' }, dx: 'Acute gastritis', meds: [tm('Omeprazole', '20 mg', '1+0+1', 'before-meal', 14), tm('Domperidone', '10 mg', '1+1+1', 'before-meal', 7)], advice: 'Avoid oily and spicy food\nSmall, frequent meals' },
+  { id: 'diarrhoea', name: { en: 'Diarrhoea', bn: 'ডায়রিয়া' }, dx: 'Acute watery diarrhoea', meds: [tm('ORS', '1 sachet', '1+1+1', 'after-meal', 3), tm('Zinc', '20 mg', '1+0+0', 'after-meal', 10)], advice: 'Drink ORS after every loose motion' },
+  { id: 'bp', name: { en: 'High pressure', bn: 'উচ্চ রক্তচাপ' }, dx: 'High blood pressure', meds: [{ ...tm('Amlodipine', '5 mg', '1+0+0', 'after-breakfast', 30), ongoing: true }], advice: 'Less salt\nWalk 30 minutes a day' },
+]

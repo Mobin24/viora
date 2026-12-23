@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { TriangleAlert, ShieldX, Sparkles, Repeat, Send, Eye, Pencil, CircleCheck, Plus, X } from 'lucide-react'
+import { TriangleAlert, ShieldX, Sparkles, Repeat, Send, Eye, Pencil, CircleCheck, Lock, Plus, X } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { MedList, emptyMed } from '../components/MedEditor.jsx'
 import { MedTable } from '../components/records.jsx'
-import { Avatar, Badge, Button, EmptyState, Field, Modal, PageHeader, SectionTitle } from '../components/ui.jsx'
+import { Avatar, Badge, Button, Chip, EmptyState, Field, InfoNote, Modal, PageHeader, SectionTitle } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useData } from '../lib/store.jsx'
 import { useLang } from '../lib/i18n.jsx'
@@ -13,7 +13,7 @@ import { useDocumentTitle, useNow } from '../lib/hooks.js'
 import { getFacility, getPatient, getRecord, liveGrantFor, specialtyLabel } from '../lib/selectors.js'
 import { checkMeds, clinicalSummary, snapshotWithDb } from '../lib/ai.js'
 import { sendPrescription } from '../lib/actions.js'
-import { LAB_TESTS } from '../data/catalog.js'
+import { LAB_TESTS, RX_TEMPLATES } from '../data/catalog.js'
 import { patientAge } from '../lib/format.js'
 import { addDays, cn, isoDate, uid } from '../lib/utils.js'
 
@@ -23,7 +23,7 @@ export default function PrescribePage() {
 
 const COMMON_TESTS = ['cbc', 'rbs', 'hba1c', 'lipid', 'creatinine', 'electrolytes', 'lft', 'tsh', 'urine', 'ns1', 'ecg', 'xray']
 
-function initialFrom(record, queueReason) {
+function initialFrom(record, queueItem) {
   if (record) {
     return {
       complaints: record.complaints?.en || '',
@@ -35,7 +35,8 @@ function initialFrom(record, queueReason) {
       followUp: record.followUp || '',
     }
   }
-  return { complaints: queueReason || '', bp: '', pulse: '', temp: '', weight: '', dx: '', meds: [emptyMed()], tests: [], advice: '', followUp: '' }
+  const v = queueItem?.vitals || {}
+  return { complaints: queueItem?.reason?.en || '', bp: v.bp || '', pulse: v.pulse || '', temp: v.temp || '', weight: v.weight || '', dx: '', meds: [emptyMed()], tests: [], advice: '', followUp: '' }
 }
 
 function Prescribe() {
@@ -49,24 +50,32 @@ function Prescribe() {
   const now = useNow(30000)
   const patient = getPatient(db, pid)
   const grant = patient ? liveGrantFor(db, user.id, pid, now) : null
-  const editing = rid ? getRecord(db, rid) : null
+  const target = rid ? getRecord(db, rid) : null
+  // A doctor may correct only a prescription they signed for this patient.
+  const editing = target?.type === 'prescription' && target.doctorId === user.id && target.patientId === pid ? target : null
   const queueItem = db.queue[user.id]?.items.find((i) => i.patientId === pid && i.status !== 'done')
-  const [f, setF] = useState(() => initialFrom(editing, queueItem?.reason?.en))
+  const [f, setF] = useState(() => initialFrom(editing, queueItem))
   const [overrides, setOverrides] = useState({})
   const [preview, setPreview] = useState(false)
   useDocumentTitle(L('Prescription', 'প্রেসক্রিপশন'))
   const set = (patch) => setF((d) => ({ ...d, ...patch }))
 
-  const snap = useMemo(() => (patient && grant ? snapshotWithDb(db, pid, now) : null), [db, pid, now, patient, grant])
+  // The safety check always reads the whole record, including hidden entries.
+  // Without a live grant (correcting an old prescription) the history itself
+  // stays closed: only the warnings are shown.
+  const snap = useMemo(() => {
+    if (!patient || (!grant && !editing)) return null
+    return snapshotWithDb(editing ? { ...db, records: db.records.filter((r) => r.id !== editing.id) } : db, pid, now)
+  }, [db, pid, now, patient, grant, editing])
   const draft = f.meds.filter((m) => m.drug.trim())
   const alerts = snap ? checkMeds(snap, draft, lang) : []
-  const cs = snap ? clinicalSummary(snap, lang, user.id) : null
+  const cs = snap && grant ? clinicalSummary({ ...snap, records: snap.records.filter((r) => !r.hidden) }, lang, user.id) : null
   const flags = {}
   for (const a of alerts) if (!flags[a.drug] || a.level === 'block') flags[a.drug] = a.level
   const blocking = alerts.filter((a) => a.level === 'block' && !overrides[a.id]?.trim())
 
-  if (!patient || !grant) {
-    return <div className="mx-auto max-w-xl px-4 py-16"><div className="card"><EmptyState icon={ShieldX} title={L('No access to this record', 'এই রেকর্ডে অ্যাক্সেস নেই')} body={L('You need a live code from the patient to write a prescription.', 'প্রেসক্রিপশন লিখতে রোগীর চালু কোড দরকার।')} action={<Button to={`/open?pid=${pid}`}>{L('Enter code', 'কোড দিন')}</Button>} /></div></div>
+  if (!patient || (rid ? !editing : !grant)) {
+    return <div className="mx-auto max-w-xl px-4 py-16"><div className="card"><EmptyState icon={ShieldX} title={rid ? L('You can edit only your own prescriptions', 'শুধু নিজের প্রেসক্রিপশন ঠিক করা যায়') : L('No access to this record', 'এই রেকর্ডে অ্যাক্সেস নেই')} body={L('You need a live code from the patient to write a prescription.', 'প্রেসক্রিপশন লিখতে রোগীর চালু কোড দরকার।')} action={<Button to={`/open?pid=${pid}`}>{L('Enter code', 'কোড দিন')}</Button>} /></div></div>
   }
 
   const replaceWith = (alert, alt) => {
@@ -85,7 +94,11 @@ function Prescribe() {
     if (h.test && !f.tests.includes(h.test)) set({ tests: [...f.tests, h.test] })
   }
   const toggleTest = (k) => set({ tests: f.tests.includes(k) ? f.tests.filter((x) => x !== k) : [...f.tests, k] })
-  const hasChronicMissing = snap.currentMeds.some((m) => m.chronic && !f.meds.some((x) => x.drug === m.drug))
+  const applyTemplate = (tpl) => {
+    const keep = f.meds.filter((m) => m.drug.trim() && !tpl.meds.some((x) => x.drug === m.drug))
+    set({ dx: f.dx.trim() || tpl.dx, advice: f.advice.trim() || tpl.advice, meds: [...keep, ...tpl.meds.map((m) => ({ ...m, key: uid('m') }))] })
+  }
+  const hasChronicMissing = grant && snap.currentMeds.some((m) => m.chronic && !f.meds.some((x) => x.drug === m.drug))
 
   const rx = () => ({
     title: { en: f.dx, bn: f.dx },
@@ -112,16 +125,16 @@ function Prescribe() {
     const rec = update((d, at) => sendPrescription(d, at, { doctorId: user.id, patientId: pid, rx: rx(), editId: editing?.id || null }))
     setPreview(false)
     toast(editing ? L('Prescription updated', 'প্রেসক্রিপশন হালনাগাদ হয়েছে') : L('Prescription sent', 'প্রেসক্রিপশন পাঠানো হয়েছে'), { body: L(`It’s now in ${patient.name.en.split(' ')[0]}’s records.`, `এটি এখন ${patient.name.bn.split(' ')[0]}-এর রেকর্ডে।`) })
-    navigate(`/chart/${pid}/r/${rec.id}`, { replace: true })
+    navigate(grant ? `/chart/${pid}/r/${rec.id}` : `/prescriptions/${rec.id}`, { replace: true })
   }
 
   const canPreview = f.dx.trim() && draft.length > 0 && blocking.length === 0
   const facility = getFacility(db, user.doctor.facilityId)
 
   return (
-    <div className="mx-auto max-w-[1200px] px-3 pt-4 pb-28 sm:px-4 lg:px-6 lg:pt-6">
+    <div className="mx-auto max-w-[1200px] px-4 pt-6 pb-28 lg:px-6 lg:pt-8">
       <PageHeader
-        back={`/chart/${pid}`}
+        back={grant ? `/chart/${pid}` : '/prescriptions'}
         eyebrow={editing ? L('Editing prescription', 'প্রেসক্রিপশন সম্পাদনা') : L('New prescription', 'নতুন প্রেসক্রিপশন')}
         title={t(patient.name)}
         subtitle={`${patient.sex === 'M' ? L('Male', 'পুরুষ') : L('Female', 'নারী')}, ${n(patientAge(patient.dob, now))} · ${patient.id}${editing ? ` · ${date(editing.date)}` : ''}`}
@@ -148,6 +161,9 @@ function Prescribe() {
               title={<span className="font-serif text-[20px] text-brand-700 italic">℞</span>}
               action={hasChronicMissing && <Button size="sm" variant="soft" icon={Repeat} onClick={continueCurrent}>{L('Continue current medicines', 'চলমান ওষুধ চালু রাখুন')}</Button>}
             />
+            <div className="scroll-x -mx-2 mb-3 gap-2.5 px-2 py-2" role="group" aria-label={L('Common illnesses', 'সাধারণ অসুখ')}>
+              {RX_TEMPLATES.map((tpl) => <Chip key={tpl.id} onClick={() => applyTemplate(tpl)}>{t(tpl.name)}</Chip>)}
+            </div>
             <MedList meds={f.meds} onChange={(meds) => set({ meds })} flags={flags} />
 
             {alerts.length > 0 && (
@@ -171,7 +187,7 @@ function Prescribe() {
                     )}
                     {a.level === 'block' && (
                       <input
-                        className="field mt-2 ml-[26px] w-[calc(100%-26px)] bg-white text-[13px]"
+                        className="mt-3 ml-[26px] h-11 w-[calc(100%-26px)] rounded-xl border border-alert-300 bg-white px-3 text-[14px] text-ink-900"
                         placeholder={L('Or give a reason to override (recorded)', 'অথবা উপেক্ষার কারণ লিখুন (রেকর্ড থাকবে)')}
                         value={overrides[a.id] || ''}
                         onChange={(e) => setOverrides((o) => ({ ...o, [a.id]: e.target.value }))}
@@ -188,7 +204,7 @@ function Prescribe() {
               <p className="label mb-2">{L('Tests advised', 'পরীক্ষার পরামর্শ')}</p>
               <div className="flex flex-wrap gap-1.5">
                 {COMMON_TESTS.filter((k) => LAB_TESTS[k]).map((k) => (
-                  <button key={k} type="button" onClick={() => toggleTest(k)} className={cn('flex items-center gap-1 rounded-full border px-3 py-1 text-[13px] font-semibold', f.tests.includes(k) ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-ink-300')}>
+                  <button key={k} type="button" onClick={() => toggleTest(k)} className={cn('flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold', f.tests.includes(k) ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card')}>
                     {f.tests.includes(k) ? <X className="size-3" /> : <Plus className="size-3" />}{LAB_TESTS[k].short}
                   </button>
                 ))}
@@ -199,7 +215,7 @@ function Prescribe() {
               <div className="flex flex-wrap gap-2">
                 {[7, 14, 30, 90].map((d) => {
                   const v = addDays(isoDate(now), d)
-                  return <button key={d} type="button" onClick={() => set({ followUp: f.followUp === v ? '' : v })} className={cn('rounded-full border px-3 py-1 text-[13px] font-semibold', f.followUp === v ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-ink-200 text-ink-700')}>{d < 30 ? L(`${d} days`, `${n(d)} দিন`) : L(`${d / 30} month${d > 30 ? 's' : ''}`, `${n(d / 30)} মাস`)}</button>
+                  return <button key={d} type="button" onClick={() => set({ followUp: f.followUp === v ? '' : v })} className={cn('rounded-full border px-3.5 py-1.5 text-[13px] font-semibold', f.followUp === v ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card')}>{d < 30 ? L(`${d} days`, `${n(d)} দিন`) : L(`${d / 30} month${d > 30 ? 's' : ''}`, `${n(d / 30)} মাস`)}</button>
                 })}
                 <input type="date" className="field w-auto" value={f.followUp} onChange={(e) => set({ followUp: e.target.value })} />
               </div>
@@ -208,14 +224,15 @@ function Prescribe() {
         </div>
 
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-[88px] lg:self-start">
-          <section className="card p-4">
+          {!cs && <InfoNote icon={Lock} tone="ink">{L('The patient’s history is closed. You can correct your own prescription; allergy and medicine checks still run.', 'রোগীর ইতিহাস বন্ধ। নিজের প্রেসক্রিপশন ঠিক করতে পারবেন; অ্যালার্জি ও ওষুধের যাচাই চালু আছে।')}</InfoNote>}
+          {cs && <section className="card p-4">
             <SectionTitle title={L('From the record', 'রেকর্ড থেকে')} />
             <p className="text-[12px] font-bold tracking-wide text-ink-400 uppercase">{L('Current medicines', 'এখনকার ওষুধ')}</p>
             <ul className="mt-1 mb-3 space-y-1 text-[13px] text-ink-700">{cs.meds.map((m, i) => <li key={i}>• {m.text}</li>)}{!cs.meds.length && <li className="text-ink-400">{L('None', 'নেই')}</li>}</ul>
             <p className="text-[12px] font-bold tracking-wide text-ink-400 uppercase">{L('Problems', 'রোগ')}</p>
             <ul className="mt-1 space-y-1 text-[13px] text-ink-700">{cs.problems.filter((p) => p.active).map((p, i) => <li key={i}>• {p.text}</li>)}</ul>
-          </section>
-          {cs.hints.length > 0 && (
+          </section>}
+          {cs?.hints.length > 0 && (
             <section className="card p-4">
               <SectionTitle title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-brand-600" />{L('Suggestions', 'পরামর্শ')}</span>} />
               <ul className="space-y-2">
@@ -223,7 +240,7 @@ function Prescribe() {
                   const applied = (h.apply && f.meds.some((m) => m.drug === h.apply.drug && m.strength === h.apply.strength)) || (h.test && f.tests.includes(h.test))
                   const usable = (h.apply && f.meds.some((m) => m.drug === h.apply.drug)) || h.test
                   return (
-                    <li key={h.id} className="rounded-xl bg-ink-50 p-3 text-[13px] text-ink-800">
+                    <li key={h.id} className="inset rounded-xl p-3 text-[13px] text-ink-800">
                       {h.text}
                       {usable && (
                         <div className="mt-2">
@@ -240,7 +257,7 @@ function Prescribe() {
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[68px] z-30 border-t border-ink-150 bg-white/95 px-3 py-3 backdrop-blur lg:bottom-0">
+      <div className="fixed inset-x-0 bottom-[68px] z-30 bg-canvas px-4 py-3 shadow-[0_-6px_18px_#d0d0d0] lg:bottom-0">
         <div className="mx-auto flex max-w-[1200px] items-center gap-3 lg:px-3">
           <p className="min-w-0 flex-1 truncate text-[13px] text-ink-500">
             {blocking.length ? <span className="font-semibold text-alert-700">{L(`${blocking.length} safety alert to resolve`, `${n(blocking.length)}টি নিরাপত্তা সতর্কতা সমাধান করুন`)}</span> : !f.dx.trim() ? L('Add a diagnosis', 'রোগনির্ণয় লিখুন') : !draft.length ? L('Add at least one medicine', 'অন্তত একটি ওষুধ দিন') : L(`${draft.length} medicines · ready`, `${n(draft.length)}টি ওষুধ · প্রস্তুত`)}
@@ -252,8 +269,8 @@ function Prescribe() {
       <Modal open={preview} onClose={() => setPreview(false)} size="xl" title={L('Check before sending', 'পাঠানোর আগে দেখুন')}
         footer={<><Button variant="secondary" icon={Pencil} onClick={() => setPreview(false)}>{L('Edit', 'সম্পাদনা')}</Button><Button icon={Send} onClick={send}>{editing ? L('Update', 'হালনাগাদ') : L('Sign & send', 'স্বাক্ষর করে পাঠান')}</Button></>}
       >
-        <div className="overflow-hidden rounded-2xl border border-ink-150">
-          <div className="flex items-center gap-3 border-b-2 border-brand-600 bg-brand-50/50 px-4 py-3">
+        <div className="overflow-hidden inset rounded-2xl">
+          <div className="flex items-center gap-3 border-b-2 border-brand-600 px-4 py-3">
             <Avatar src={user.doctor.photo} name={user.doctor.name.en} size={42} verified />
             <div className="min-w-0 flex-1">
               <p className="font-bold text-ink-900">{t(user.doctor.name)}</p>

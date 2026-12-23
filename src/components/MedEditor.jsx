@@ -54,7 +54,7 @@ export function DrugInput({ value, onPick, autoFocus, invalid }) {
         }}
       />
       {open && results.length > 0 && (
-        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-ink-150 bg-white py-1 shadow-pop">
+        <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden inset rounded-xl bg-canvas py-1 shadow-pop">
           {results.map((r, i) => (
             <li key={r.name + r.brand}>
               <button
@@ -80,7 +80,7 @@ export function MedRow({ med, onChange, onRemove, index, autoFocus, flagged }) {
   const forms = info?.forms || []
   const set = (patch) => onChange({ ...med, ...patch })
   return (
-    <div className={cn('rounded-2xl border p-3', flagged === 'block' ? 'border-alert-300 bg-alert-50/50' : flagged === 'warn' ? 'border-honey-300 bg-honey-50/40' : 'border-ink-150 bg-white')}>
+    <div className={cn('rounded-2xl border p-3', flagged === 'block' ? 'border-alert-300 bg-alert-50/50' : flagged === 'warn' ? 'border-honey-300 bg-honey-50/40' : 'border-transparent shadow-card')}>
       <div className="flex items-start gap-2">
         <span className="num mt-2.5 w-5 shrink-0 text-[13px] font-bold text-ink-400">{n(index + 1)}.</span>
         <div className="min-w-0 flex-1 space-y-2">
@@ -146,7 +146,7 @@ export function MedList({ meds, onChange, flags = {} }) {
       <button
         type="button"
         onClick={() => onChange([...meds, { ...emptyMed(), key: uid('m') }])}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-ink-300 py-2.5 text-[14px] font-semibold text-brand-700 hover:border-brand-400 hover:bg-brand-50"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl button py-2.5 text-[14px] font-semibold text-brand-700"
       >
         <Plus className="size-4" /> {L('Add medicine', 'ওষুধ যোগ করুন')}
       </button>

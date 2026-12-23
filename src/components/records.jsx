@@ -1,9 +1,10 @@
 import { Link } from 'react-router'
-import { BadgeCheck, FileText, FlaskConical, ScanLine, Syringe, Stethoscope, Activity, ClipboardList, TriangleAlert, ShieldCheck, Pencil, Sparkles } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { BadgeCheck, FileText, FlaskConical, ScanLine, Syringe, Stethoscope, Activity, ClipboardList, TriangleAlert, ShieldCheck, Pencil, Sparkles, EyeOff } from 'lucide-react'
 import { Avatar, Badge, InfoNote } from './ui.jsx'
 import { useData } from '../lib/store.jsx'
 import { useLang } from '../lib/i18n.jsx'
-import { RECORD_TYPES, SOURCE_LABEL, getFacility, labFlags, recordAuthor, recordTitle, specialtyLabel } from '../lib/selectors.js'
+import { RECORD_TYPES, SOURCE_LABEL, getFacility, labFlags, recordAuthor, recordTitle, rxCode, specialtyLabel } from '../lib/selectors.js'
 import { LAB_TESTS, TIMINGS, flagFor } from '../data/catalog.js'
 import { hasClass } from '../lib/ai.js'
 import { cn } from '../lib/utils.js'
@@ -46,7 +47,7 @@ export function RecordRow({ record, patient, active, to, compact }) {
   return (
     <Link
       to={to}
-      className={cn('flex gap-3 rounded-2xl p-3 transition', active ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-ink-50')}
+      className={cn('flex gap-3 rounded-2xl p-3 transition', active ? 'shadow-inset' : 'hover:shadow-card')}
     >
       <TypeIcon type={record.type} size={compact ? 36 : 42} />
       <div className="min-w-0 flex-1">
@@ -59,6 +60,7 @@ export function RecordRow({ record, patient, active, to, compact }) {
           <Badge size="xs" tone={RECORD_TYPES[record.type].tone === 'brand' ? 'brand' : RECORD_TYPES[record.type].tone}>{t(RECORD_TYPES[record.type])}</Badge>
           {flags > 0 && <Badge size="xs" tone="alert">{L(`${flags} out of range`, `${n(flags)}টি অস্বাভাবিক`)}</Badge>}
           {conflict && <Badge size="xs" tone="alert" solid icon={TriangleAlert}>{L('Allergy conflict', 'অ্যালার্জি সংঘাত')}</Badge>}
+          {record.hidden && <Badge size="xs" tone="honey" icon={EyeOff}>{L('Hidden', 'লুকানো')}</Badge>}
           {record.editedAt && <Badge size="xs" tone="ink" icon={Pencil}>{L('Edited', 'সম্পাদিত')}</Badge>}
           {!src?.verified && <Badge size="xs" tone="ink">{record.src === 'scan' ? L('Scanned', 'স্ক্যান') : L('Added by you', 'আপনার যোগ করা')}</Badge>}
         </div>
@@ -86,7 +88,7 @@ export function MedTable({ meds, highlight = [] }) {
   const { L, t, n, digits } = useLang()
   if (!meds?.length) return null
   return (
-    <ol className="divide-y divide-ink-100 rounded-2xl border border-ink-150">
+    <ol className="divide-y divide-ink-100 inset rounded-2xl">
       {meds.map((m, i) => (
         <li key={i} className={cn('flex gap-3 px-3.5 py-3', highlight.includes(m.drug) && 'bg-alert-50')}>
           <span className="num mt-0.5 w-5 shrink-0 text-[13px] font-bold text-ink-400">{n(i + 1)}.</span>
@@ -110,16 +112,16 @@ export function MedTable({ meds, highlight = [] }) {
 
 function PrescriptionView({ record, patient }) {
   const { db } = useData()
-  const { L, t, date, n } = useLang()
+  const { L, t, date, dateTime, n } = useLang()
   const doctor = record.doctorId ? db.doctors.find((d) => d.id === record.doctorId) : null
   const facility = getFacility(db, record.facilityId)
   const conflict = allergyConflict(record, patient)
   return (
-    <div className="print-area overflow-hidden rounded-2xl border border-ink-150 bg-white">
-      <div className="flex items-start gap-3 border-b-2 border-brand-600 bg-brand-50/50 px-5 py-4">
+    <div className="print-area overflow-hidden inset rounded-2xl bg-canvas">
+      <div className="flex items-start gap-3 border-b-2 border-brand-600 px-5 py-4">
         {doctor ? <Avatar src={doctor.photo} name={doctor.name.en} size={48} verified /> : <Avatar name={t(record.ext?.name || '')} size={48} />}
         <div className="min-w-0 flex-1">
-          <p className="text-[17px] font-extrabold text-ink-900">{t(doctor?.name || record.ext?.name)}</p>
+          <p className="text-[17px] font-bold text-ink-900">{t(doctor?.name || record.ext?.name)}</p>
           <p className="text-[12.5px] text-ink-600">{doctor ? `${doctor.degrees} · ${t(specialtyLabel(doctor.specialty))}` : t(record.ext?.title)}</p>
           {doctor && <p className="text-[12px] text-ink-500">BMDC {doctor.bmdc}{facility ? ` · ${t(facility.name)}` : ''}</p>}
         </div>
@@ -175,10 +177,16 @@ function PrescriptionView({ record, patient }) {
             </div>
           )}
           {record.followUp && <p className="rounded-xl bg-azure-50 px-3 py-2 text-[13.5px] font-semibold text-azure-800">{L('Next visit', 'পরের ভিজিট')}: {date(record.followUp, 'full')}</p>}
-          {record.src === 'doctor' && (
-            <p className="flex items-center gap-1.5 border-t border-dashed border-ink-200 pt-3 text-[12.5px] text-mint-700">
-              <BadgeCheck className="size-4" /> {L('Digitally signed and sent from the doctor’s chamber', 'ডাক্তারের চেম্বার থেকে ডিজিটাল স্বাক্ষরসহ পাঠানো')}
-            </p>
+          {record.src === 'doctor' && doctor && (
+            <div className="flex items-center gap-4 border-t border-dashed border-ink-300 pt-4">
+              <Link to={`/verify?code=${rxCode(record)}`} className="shrink-0 rounded-xl bg-white p-1.5" aria-label={L('Open the check page', 'যাচাই পেজ খুলুন')}><QRCodeSVG value={`${window.location.origin}/verify?code=${rxCode(record)}`} size={76} fgColor="#1d1d22" /></Link>
+              <div className="text-[13px]">
+                <p className="flex items-center gap-1.5 font-semibold text-mint-700"><BadgeCheck className="size-4" />{L('Signed by the doctor (demo)', 'ডাক্তারের সই করা (ডেমো)')}</p>
+                <p className="text-ink-600">{L('Pharmacy: scan to check it is genuine', 'ফার্মেসি: আসল কি না স্ক্যান করে দেখুন')}</p>
+                <p className="font-mono font-semibold text-ink-900">{rxCode(record)}</p>
+                {record.dispensed && <p className="text-ink-600">{L('Medicines given', 'ওষুধ দেওয়া হয়েছে')}: {record.dispensed.pharmacy}, {dateTime(record.dispensed.at)}</p>}
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -193,7 +201,7 @@ export function LabTable({ panels }) {
       {panels.map((panel) => {
         const def = LAB_TESTS[panel.test]
         return (
-          <div key={panel.test} className="overflow-hidden rounded-2xl border border-ink-150">
+          <div key={panel.test} className="overflow-hidden inset rounded-2xl">
             <p className="border-b border-ink-150 bg-ink-50 px-4 py-2.5 text-[13.5px] font-bold text-ink-800">{t(def.name)}</p>
             <table className="w-full text-[13.5px]">
               <thead>
@@ -214,7 +222,7 @@ export function LabTable({ panels }) {
                       <td className="px-2 py-2.5 text-right whitespace-nowrap">
                         <span className={cn('num font-bold', flag ? 'text-alert-600' : 'text-ink-900')}>{typeof v === 'number' ? n(v) : v}</span>
                         {p.unit && <span className="ml-1 text-[12px] text-ink-400">{p.unit}</span>}
-                        {flag && <span className={cn('ml-1.5 rounded px-1 text-[10.5px] font-extrabold', flag === 'H' ? 'bg-alert-100 text-alert-700' : flag === 'L' ? 'bg-azure-100 text-azure-700' : 'bg-alert-100 text-alert-700')}>{flag}</span>}
+                        {flag && <span className={cn('ml-1.5 rounded px-1 text-[10.5px] font-bold', flag === 'H' ? 'bg-alert-100 text-alert-700' : flag === 'L' ? 'bg-azure-100 text-azure-700' : 'bg-alert-100 text-alert-700')}>{flag}</span>}
                       </td>
                       <td className="hidden px-4 py-2.5 text-[12.5px] text-ink-500 sm:table-cell">{p.qual ? p.normal : p.ref}</td>
                     </tr>
@@ -261,33 +269,33 @@ function ImagingView({ record }) {
     <div className="space-y-4">
       {record.test === 'ecg' && <EcgStrip rate={record.ecg?.rate || 72} pattern={record.ecg?.pattern} />}
       {record.test === 'usg' && <img src="/images/photos/ultrasound.jpg" alt="" className="max-h-64 w-full rounded-2xl object-cover" />}
-      <div className="rounded-2xl border border-ink-150 p-4">
+      <div className="inset rounded-2xl p-4">
         <p className="eyebrow">{L('Findings', 'ফলাফল')}</p>
         <ul className="mt-2 space-y-1.5 text-[14px] text-ink-700">{record.findings?.map((f, i) => <li key={i} className="flex gap-2"><span className="text-iris-500">•</span>{t(f)}</li>)}</ul>
         <p className="eyebrow mt-4">{L('Impression', 'মতামত')}</p>
         <p className="mt-1 text-[15px] font-bold text-ink-900">{t(record.impression)}</p>
-        {record.note && <p className="mt-3 rounded-xl bg-ink-50 px-3 py-2 text-[13.5px] text-ink-600">{t(record.note)}</p>}
+        {record.note && <p className="mt-3 inset rounded-xl px-3 py-2 text-[13.5px] text-ink-600">{t(record.note)}</p>}
       </div>
     </div>
   )
 }
 
 function ScanView({ record, patient }) {
-  const { L, t, date, n } = useLang()
+  const { L, t, date } = useLang()
   const conflict = allergyConflict(record, patient)
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <a href={record.image} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-ink-150 bg-ink-100">
+      <a href={record.image} target="_blank" rel="noreferrer" className="block overflow-hidden inset rounded-2xl">
         <img src={record.image} alt={L('Scanned document', 'স্ক্যান করা কাগজ')} className="max-h-[520px] w-full object-contain" />
       </a>
       <div className="space-y-4">
         <InfoNote icon={Sparkles} tone="brand">
-          {L(`Read by Viora AI with ${Math.round(record.confidence * 100)}% confidence. Check against the paper.`, `ভায়োরা এআই ${n(Math.round(record.confidence * 100))}% নিশ্চয়তায় পড়েছে। কাগজের সাথে মিলিয়ে নিন।`)}
+          {L('Read from the paper. Check against the picture.', 'কাগজ থেকে পড়া। ছবির সাথে মিলিয়ে নিন।')}
         </InfoNote>
         {record.extra?.admitted && (
           <div className="grid grid-cols-2 gap-2 text-[13.5px]">
-            <div className="rounded-xl bg-ink-50 p-3"><p className="eyebrow">{L('Admitted', 'ভর্তি')}</p><p className="font-semibold">{date(record.extra.admitted)}</p></div>
-            <div className="rounded-xl bg-ink-50 p-3"><p className="eyebrow">{L('Discharged', 'ছাড়পত্র')}</p><p className="font-semibold">{date(record.extra.discharged)}</p></div>
+            <div className="inset rounded-xl p-3"><p className="eyebrow">{L('Admitted', 'ভর্তি')}</p><p className="font-semibold">{date(record.extra.admitted)}</p></div>
+            <div className="inset rounded-xl p-3"><p className="eyebrow">{L('Discharged', 'ছাড়পত্র')}</p><p className="font-semibold">{date(record.extra.discharged)}</p></div>
           </div>
         )}
         {record.complaints && <div><p className="eyebrow">{L('Complaints', 'সমস্যা')}</p><p className="text-[14px] text-ink-700">{t(record.complaints)}</p></div>}
@@ -323,7 +331,7 @@ function VaccineView({ record }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-2xl bg-mint-50 p-4"><p className="eyebrow">{L('Vaccine', 'টিকা')}</p><p className="mt-1 text-[16px] font-bold text-ink-900">{t(record.vaccine)}</p><p className="text-[13.5px] text-ink-600">{t(record.dose)}</p></div>
-      <div className="rounded-2xl bg-ink-50 p-4"><p className="eyebrow">{L('Batch', 'ব্যাচ')}</p><p className="mt-1 font-mono text-[15px] font-semibold text-ink-900">{record.batch || '—'}</p>{record.nextDue && <p className="mt-1 text-[13.5px] text-ink-600">{L('Next dose', 'পরের ডোজ')}: <b>{date(record.nextDue)}</b></p>}</div>
+      <div className="inset rounded-2xl p-4"><p className="eyebrow">{L('Batch', 'ব্যাচ')}</p><p className="mt-1 font-mono text-[15px] font-semibold text-ink-900">{record.batch || '—'}</p>{record.nextDue && <p className="mt-1 text-[13.5px] text-ink-600">{L('Next dose', 'পরের ডোজ')}: <b>{date(record.nextDue)}</b></p>}</div>
     </div>
   )
 }
@@ -349,7 +357,7 @@ export function RecordHeader({ record }) {
         <TypeIcon type={record.type} size={46} />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{t(RECORD_TYPES[record.type])} · {date(record.date, 'full')}</p>
-          <h2 className="mt-0.5 text-[20px] leading-tight font-extrabold tracking-tight text-ink-900">{t(recordTitle(record))}</h2>
+          <h2 className="mt-0.5 text-[20px] leading-tight font-bold tracking-tight text-ink-900">{t(recordTitle(record))}</h2>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ink-600">

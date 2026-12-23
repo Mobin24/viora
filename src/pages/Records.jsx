@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Plus, Search, Printer, Trash2, Share2, TriangleAlert, FolderOpen, History, X, Sparkles } from 'lucide-react'
+import { Plus, Search, Printer, Trash2, Eye, EyeOff, Flag, Share2, TriangleAlert, FolderOpen, History, X, Sparkles } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { RecordRow, RecordBody, RecordHeader } from '../components/records.jsx'
+import { MistakeModal, MistakeStatus } from '../components/care.jsx'
 import { Avatar, Badge, Button, Chip, EmptyState, IconButton, InfoNote, PageHeader } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useData } from '../lib/store.jsx'
 import { useLang } from '../lib/i18n.jsx'
 import { useToast } from '../lib/toast.jsx'
 import { useDocumentTitle, useIsDesktop } from '../lib/hooks.js'
-import { RECORD_TYPES, getRecord, recordAuthor, recordTitle, recordsOf } from '../lib/selectors.js'
-import { deleteRecord, restoreRecord } from '../lib/actions.js'
+import { RECORD_TYPES, getRecord, isSelfAdded, recordAuthor, recordTitle, recordsOf } from '../lib/selectors.js'
+import { deleteRecord, restoreRecord, setHidden } from '../lib/actions.js'
 import { LAB_TESTS } from '../data/catalog.js'
 import { cn } from '../lib/utils.js'
 
@@ -28,14 +29,14 @@ function MemberSwitch() {
   const { L, t } = useLang()
   if (user.members.length < 2) return null
   return (
-    <div className="scroll-x gap-2 pb-1">
+    <div className="scroll-x -mx-2 gap-2.5 px-2 py-2">
       {user.members.map((m) => (
         <button
           key={m.id}
           onClick={() => switchMember(m.id)}
           className={cn(
             'flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-[13.5px] font-semibold transition',
-            m.id === user.patient.id ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-ink-300',
+            m.id === user.patient.id ? 'border-transparent text-brand-700 shadow-inset' : 'border-transparent text-ink-700 shadow-card',
           )}
         >
           <Avatar src={m.photo} name={m.name.en} size={28} />
@@ -131,7 +132,7 @@ function Records() {
             <b>{L('Allergy', 'অ্যালার্জি')}:</b>
             {patient.allergies.map((a) => <span key={a.id} className="font-semibold">{t(a.substance)}</span>)}
             {patient.conditions?.filter((c) => c.status === 'active').map((c) => (
-              <Badge key={c.id} tone="ink" className="bg-white">{t(c.name)}</Badge>
+              <Badge key={c.id} tone="ink" className="bg-canvas">{t(c.name)}</Badge>
             ))}
             <Link to="/health" className="ml-auto flex items-center gap-1 font-semibold text-brand-700 hover:underline"><Sparkles className="size-4" />{L('AI summary', 'এআই সারাংশ')}</Link>
           </div>
@@ -147,7 +148,7 @@ function Records() {
                 <input value={q} onChange={(e) => setQ(e.target.value)} className="field pl-10" placeholder={L('Search medicine, test, doctor…', 'ওষুধ, পরীক্ষা, ডাক্তার খুঁজুন…')} />
                 {q && <button onClick={() => setQ('')} aria-label="Clear" className="absolute top-1/2 right-3 -translate-y-1/2 text-ink-400 hover:text-ink-700"><X className="size-4" /></button>}
               </label>
-              <div className="scroll-x gap-1.5">
+              <div className="scroll-x -mx-2 gap-2.5 px-2 py-2">
                 <Chip active={type === 'all'} onClick={() => setType('all')} count={all.length}>{L('All', 'সব')}</Chip>
                 {types.map((k) => <Chip key={k} active={type === k} onClick={() => setType(k)} count={counts[k]}>{t(RECORD_TYPES[k])}</Chip>)}
               </div>
@@ -158,7 +159,7 @@ function Records() {
               <div className="p-2 lg:max-h-[calc(100vh-290px)] lg:overflow-y-auto">
                 {years.map((g) => (
                   <section key={g.year}>
-                    <p className="sticky top-0 z-10 bg-white/95 px-3 pt-3 pb-1 text-[12px] font-bold tracking-wider text-ink-400 backdrop-blur">{digits(g.year)} · {L(`${g.items.length} records`, `${n(g.items.length)}টি`)}</p>
+                    <p className="sticky top-0 z-10 bg-canvas/95 px-3 pt-3 pb-1 text-[12px] font-bold tracking-wider text-ink-400 backdrop-blur">{digits(g.year)} · {L(`${g.items.length} records`, `${n(g.items.length)}টি`)}</p>
                     {g.items.map((r) => (
                       <RecordRow key={r.id} record={r} patient={patient} to={`/records/${r.id}`} active={desktop && selected?.id === r.id} />
                     ))}
@@ -179,11 +180,12 @@ function Records() {
 }
 
 export function RecordDetail({ record, patient, embedded }) {
-  const { update } = useData()
+  const { db, update } = useData()
   const { L, t, dateTime } = useLang()
   const { toast, confirm } = useToast()
   const navigate = useNavigate()
   const [showHistory, setShowHistory] = useState(false)
+  const [reporting, setReporting] = useState(false)
 
   if (!record || record.patientId !== patient.id) {
     return (
@@ -193,13 +195,18 @@ export function RecordDetail({ record, patient, embedded }) {
     )
   }
 
-  const verified = ['doctor', 'lab', 'hospital', 'import'].includes(record.src)
+  const own = isSelfAdded(record)
+  const mistakes = db.corrections.filter((c) => c.recordId === record.id)
+  const toggleHidden = () => {
+    update((draft, now) => setHidden(draft, now, record.id, !record.hidden))
+    toast(record.hidden ? L('Doctors can see it again', 'ডাক্তার আবার দেখতে পাবেন') : L('Hidden from doctors', 'ডাক্তারের কাছ থেকে লুকানো হয়েছে'), {
+      body: record.hidden ? null : L('They will see only “1 record hidden”. Allergies are never hidden.', 'তারা শুধু “১টি রেকর্ড লুকানো” দেখবেন। অ্যালার্জি কখনো লুকানো যায় না।'),
+    })
+  }
   const onDelete = async () => {
     const ok = await confirm({
       title: L('Delete this record?', 'রেকর্ডটি মুছবেন?'),
-      body: verified
-        ? L('This came from a doctor or lab. Doctors you share with will no longer see it. You can undo for a few seconds.', 'এটি ডাক্তার বা ল্যাব থেকে এসেছে। মুছলে ডাক্তাররা আর দেখতে পাবেন না। কয়েক সেকেন্ড পর্যন্ত ফিরিয়ে আনা যাবে।')
-        : L('You can undo for a few seconds.', 'কয়েক সেকেন্ড পর্যন্ত ফিরিয়ে আনা যাবে।'),
+      body: L('You added this yourself. You can undo for a few seconds.', 'এটি আপনি নিজে যোগ করেছেন। কয়েক সেকেন্ড পর্যন্ত ফিরিয়ে আনা যাবে।'),
       confirmLabel: L('Delete', 'মুছুন'),
       tone: 'danger',
     })
@@ -219,12 +226,20 @@ export function RecordDetail({ record, patient, embedded }) {
       <div className="no-print flex items-center gap-1 border-b border-ink-100 px-3 py-2">
         {!embedded && <IconButton icon={X} label={L('Close', 'বন্ধ')} onClick={() => navigate('/records')} />}
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" icon={Share2} to={`/share`}>{L('Share', 'শেয়ার')}</Button>
+        <Button size="sm" variant="ghost" icon={record.hidden ? Eye : EyeOff} onClick={toggleHidden}>{record.hidden ? L('Show to doctors', 'ডাক্তারকে দেখান') : L('Hide', 'লুকান')}</Button>
         <Button size="sm" variant="ghost" icon={Printer} onClick={() => window.print()}>{L('Print', 'প্রিন্ট')}</Button>
-        <Button size="sm" variant="ghost" icon={Trash2} className="text-alert-600 hover:bg-alert-50" onClick={onDelete}>{L('Delete', 'মুছুন')}</Button>
+        {own
+          ? <Button size="sm" variant="ghost" icon={Trash2} className="!text-alert-700" onClick={onDelete}>{L('Delete', 'মুছুন')}</Button>
+          : <Button size="sm" variant="ghost" icon={Flag} onClick={() => setReporting(true)}>{L('Mistake?', 'ভুল আছে?')}</Button>}
       </div>
       <div className="space-y-5 p-4 sm:p-5">
         <RecordHeader record={record} />
+        {record.hidden && <InfoNote icon={EyeOff} tone="honey">{L('Hidden: doctors see only that one record is hidden.', 'লুকানো: ডাক্তার শুধু জানবেন একটি রেকর্ড লুকানো আছে।')}</InfoNote>}
+        {mistakes.map((c) => (
+          <div key={c.id} className="inset flex flex-wrap items-center gap-2 px-4 py-3 text-[14px]">
+            <Flag className="size-4 shrink-0 text-ink-500" /><span className="min-w-0 flex-1">{c.text}{c.reply && <span className="block text-ink-500">{L('Reply', 'উত্তর')}: {c.reply}</span>}</span><MistakeStatus status={c.status} />
+          </div>
+        ))}
         {record.editedAt && (
           <InfoNote icon={History} tone="azure">
             {L(`Updated by the doctor on ${dateTime(record.editedAt)}.`, `ডাক্তার ${dateTime(record.editedAt)}-এ হালনাগাদ করেছেন।`)}{' '}
@@ -232,19 +247,20 @@ export function RecordDetail({ record, patient, embedded }) {
           </InfoNote>
         )}
         {showHistory && record.history?.length > 0 && (
-          <div className="rounded-2xl border border-dashed border-ink-200 p-3 opacity-80">
+          <div className="rounded-2xl border border-dashed border-ink-300 p-3 opacity-80">
             <p className="eyebrow mb-2">{L('Earlier version', 'আগের সংস্করণ')}</p>
             <RecordBody record={{ ...record, ...record.history[record.history.length - 1], editedAt: null }} patient={patient} />
           </div>
         )}
         <RecordBody record={record} patient={patient} />
         {record.attachment && (
-          <a href={record.attachment} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-ink-150">
+          <a href={record.attachment} target="_blank" rel="noreferrer" className="block overflow-hidden inset rounded-2xl">
             <img src={record.attachment} alt={L('Attached report', 'সংযুক্ত রিপোর্ট')} className="max-h-96 w-full object-contain" />
           </a>
         )}
         <p className="text-[12px] text-ink-400">{L('Record ID', 'রেকর্ড আইডি')}: <span className="font-mono">{record.id}</span> · {t(RECORD_TYPES[record.type])}</p>
       </div>
+      {reporting && <MistakeModal record={record} onClose={() => setReporting(false)} />}
     </article>
   )
 }

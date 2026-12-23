@@ -88,7 +88,7 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
       </div>
 
       {table ? (
-        <div className="max-h-64 overflow-auto rounded-xl border border-ink-150">
+        <div className="max-h-64 overflow-auto inset rounded-xl">
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 bg-ink-50 text-left text-[11.5px] text-ink-500 uppercase">
               <tr><th className="px-3 py-2 font-semibold">{L('Date', 'তারিখ')}</th>{series.map((s) => <th key={s.id} className="px-3 py-2 text-right font-semibold">{s.name}</th>)}</tr>
@@ -99,7 +99,7 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
                   <td className="px-3 py-1.5 text-ink-600">{date(d)}</td>
                   {series.map((s) => {
                     const p = s.points.find((x) => x.date === d)
-                    return <td key={s.id} className="num px-3 py-1.5 text-right font-semibold text-ink-900">{p ? n(p.value) : '–'}{p?.flag ? <span className="ml-1 text-[10.5px] font-extrabold text-alert-600">{p.flag}</span> : null}</td>
+                    return <td key={s.id} className="num px-3 py-1.5 text-right font-semibold text-ink-900">{p ? n(p.value) : '–'}{p?.flag ? <span className="ml-1 text-[10.5px] font-bold text-alert-600">{p.flag}</span> : null}</td>
                   })}
                 </tr>
               ))}
@@ -169,7 +169,7 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
                     {series.length > 1 && <span className="text-white/70">{s.name}</span>}
                     <b className="num ml-auto">{n(p.value)}</b>
                     {unit && series.length === 1 && <span className="text-white/60">{unit}</span>}
-                    {p.flag && <span className="rounded bg-alert-500 px-1 text-[10px] font-extrabold">{p.flag === 'H' ? L('High', 'বেশি') : L('Low', 'কম')}</span>}
+                    {p.flag && <span className="rounded bg-alert-500 px-1 text-[10px] font-bold">{p.flag === 'H' ? L('High', 'বেশি') : L('Low', 'কম')}</span>}
                   </p>
                 )
               })}

@@ -14,10 +14,11 @@ import Health from './pages/Health.jsx'
 import DoctorDesk, { OpenRecordPage } from './pages/DoctorDesk.jsx'
 import Chart from './pages/Chart.jsx'
 import Prescribe from './pages/Prescribe.jsx'
-import LabDesk, { UploadReportPage } from './pages/Lab.jsx'
-import { OffersPage, PromotePage } from './pages/Business.jsx'
-import { NotificationsPage, PostPage, RegisterPage, MePage, EmergencyPage, AboutPage } from './pages/Account.jsx'
-import { FindPage, DoctorProfilePage, FacilityProfilePage, MapPage } from './pages/Directory.jsx'
+import LabDesk, { LabPricesPage, UploadReportPage } from './pages/Lab.jsx'
+import { NotificationsPage, RegisterPage, MePage, EmergencyPage, AboutPage } from './pages/Account.jsx'
+import { EmergencyAccessPage, PrescriptionPage, PrescriptionsPage, ReferralsPage, VerifyPage } from './pages/Care.jsx'
+import { AdminLogPage, AdminPage, AdminReviewsPage, AssistantPage, AssistantRegisterPage } from './pages/Staff.jsx'
+import { FindPage, DoctorProfilePage, FacilityProfilePage } from './pages/Directory.jsx'
 
 export default function App() {
   return (
@@ -40,17 +41,24 @@ export default function App() {
                   <Route path="chart/:pid/r/:rid" element={<Chart />} />
                   <Route path="chart/:pid/prescribe" element={<Prescribe />} />
                   <Route path="chart/:pid/prescribe/:rid" element={<Prescribe />} />
+                  <Route path="prescriptions" element={<PrescriptionsPage />} />
+                  <Route path="prescriptions/:id" element={<PrescriptionPage />} />
+                  <Route path="emergency-access" element={<EmergencyAccessPage />} />
+                  <Route path="referrals" element={<ReferralsPage />} />
+                  <Route path="verify" element={<VerifyPage />} />
+                  <Route path="assistant" element={<AssistantPage />} />
+                  <Route path="assistant/register" element={<AssistantRegisterPage />} />
+                  <Route path="admin" element={<AdminPage />} />
+                  <Route path="admin/reviews" element={<AdminReviewsPage />} />
+                  <Route path="admin/log" element={<AdminLogPage />} />
                   <Route path="lab" element={<LabDesk />} />
                   <Route path="lab/upload" element={<UploadReportPage />} />
-                  <Route path="offers" element={<OffersPage />} />
-                  <Route path="promote" element={<PromotePage />} />
+                  <Route path="lab/prices" element={<LabPricesPage />} />
                   <Route path="find" element={<FindPage />} />
-                  <Route path="offers-near-you" element={<Navigate to="/find?tab=tests" replace />} />
                   <Route path="doctor/:id" element={<DoctorProfilePage />} />
                   <Route path="facility/:id" element={<FacilityProfilePage />} />
-                  <Route path="map" element={<MapPage />} />
+                  <Route path="map" element={<Navigate to="/find?tab=facilities&view=map" replace />} />
                   <Route path="notifications" element={<NotificationsPage />} />
-                  <Route path="post/:id" element={<PostPage />} />
                   <Route path="register" element={<RegisterPage />} />
                   <Route path="me" element={<MePage />} />
                   <Route path="emergency" element={<EmergencyPage />} />

@@ -41,12 +41,12 @@ function Health() {
         <Avatar src={p.photo} name={p.name.en} size={60} />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{L('Health summary', 'স্বাস্থ্য সারাংশ')}</p>
-          <h1 className="text-[22px] font-extrabold tracking-tight text-ink-900">{t(p.name)}</h1>
+          <h1 className="text-[22px] font-bold tracking-tight text-ink-900">{t(p.name)}</h1>
           <p className="text-[13.5px] text-ink-500">
             {L(`${ageFrom(p.dob, now)} yrs`, `${n(ageFrom(p.dob, now))} বছর`)} · {p.sex === 'M' ? L('Male', 'পুরুষ') : L('Female', 'নারী')} · {L('Blood', 'রক্ত')} <b className="text-alert-600">{p.blood}</b> · <span className="font-mono">{p.id}</span>
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-3">
           <Button variant="secondary" icon={ShieldAlert} to="/emergency">{L('Emergency card', 'জরুরি কার্ড')}</Button>
           <Button icon={Share2} to="/share">{L('Share with doctor', 'ডাক্তারকে দেখান')}</Button>
         </div>
@@ -57,7 +57,7 @@ function Health() {
           <section className="card p-4 sm:p-5">
             <SectionTitle
               title={<span className="flex items-center gap-2"><Sparkles className="size-[18px] text-brand-600" />{L('What your records say', 'আপনার রেকর্ড যা বলছে')}</span>}
-              sub={L(`Written by Viora AI from ${snap.records.length} records. Tap a source to check it.`, `${n(snap.records.length)}টি রেকর্ড থেকে ভায়োরা এআই লিখেছে। উৎসে ট্যাপ করে যাচাই করুন।`)}
+              sub={L(`Made automatically from ${snap.records.length} records. Tap a source to check it.`, `${n(snap.records.length)}টি রেকর্ড থেকে নিজে নিজে তৈরি। উৎসে ট্যাপ করে যাচাই করুন।`)}
             />
             <SummaryCards items={summary} />
           </section>
@@ -70,7 +70,7 @@ function Health() {
           {activeKey && (
             <section className="card p-4 sm:p-5">
               <SectionTitle title={<span className="flex items-center gap-2"><Droplet className="size-[18px] text-alert-500" />{L('Test results over time', 'সময়ের সাথে পরীক্ষার ফল')}</span>} />
-              <div className="scroll-x mb-3 gap-1.5">
+              <div className="scroll-x -mx-2 mb-2 gap-2.5 px-2 py-2">
                 {trendKeys.map((k) => <Chip key={k} active={k === activeKey} onClick={() => setTrend(k)}>{paramDef(k).name}</Chip>)}
               </div>
               <LabChart name={def.name} unit={def.unit} points={snap.labs[activeKey]} def={def} />
@@ -81,7 +81,7 @@ function Health() {
 
         <div className="min-w-0 space-y-5">
           <section className="card p-4 sm:p-5 lg:sticky lg:top-[88px]">
-            <SectionTitle title={L('Ask Viora AI', 'ভায়োরা এআই-কে জিজ্ঞেস করুন')} />
+            <SectionTitle title={L('Ask about this record', 'রেকর্ড নিয়ে জিজ্ঞেস করুন')} />
             <AiChat snap={snap} compact />
           </section>
 
@@ -111,7 +111,7 @@ function Health() {
               <SectionTitle title={<span className="flex items-center gap-2"><CalendarClock className="size-[18px] text-honey-600" />{L('Due soon', 'শিগগির করণীয়')}</span>} />
               <ul className="space-y-2">
                 {snap.due.map((d, i) => (
-                  <li key={i} className="flex items-center gap-3 rounded-xl bg-ink-50 px-3 py-2.5">
+                  <li key={i} className="flex items-center gap-3 inset rounded-xl px-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px] font-semibold text-ink-900">{d.kind === 'vaccine' ? t(d.title) : t(LAB_TESTS[d.test]?.name)}</p>
                       <p className="text-[12.5px] text-ink-500">{d.advised ? L(`Advised on ${date(d.date)}`, `${date(d.date)}-এ পরামর্শ`) : date(d.date)}</p>

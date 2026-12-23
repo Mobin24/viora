@@ -14,7 +14,7 @@ const TONE = {
   mint: 'border-l-mint-500 bg-mint-50/60',
   iris: 'border-l-iris-500 bg-iris-50/60',
   coral: 'border-l-coral-500 bg-coral-50/60',
-  brand: 'border-l-brand-600 bg-brand-50/60',
+  brand: 'border-l-brand-600 shadow-inset',
   azure: 'border-l-azure-500 bg-azure-50/60',
   ink: 'border-l-ink-400 bg-ink-50',
 }
@@ -22,12 +22,12 @@ const TONE = {
 export function SourceLinks({ ids, linkBase = '/records', className }) {
   const { db } = useData()
   const { t, date } = useLang()
-  const recs = [...new Set(ids)].map((id) => getRecord(db, id)).filter(Boolean).slice(0, 4)
+  const recs = [...new Set(ids)].map((id) => getRecord(db, id)).filter((r) => r && (linkBase === '/records' || !r.hidden)).slice(0, 4)
   if (!recs.length) return null
   return (
     <div className={cn('flex flex-wrap gap-1.5', className)}>
       {recs.map((r) => (
-        <Link key={r.id} to={`${linkBase}/${r.id}`} className="inline-flex max-w-[220px] items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[11.5px] font-medium text-ink-600 ring-1 ring-ink-150 hover:text-brand-700 hover:ring-brand-300">
+        <Link key={r.id} to={`${linkBase}/${r.id}`} className="inline-flex max-w-[220px] items-center gap-1 rounded-full bg-canvas px-2 py-0.5 text-[11.5px] font-medium text-ink-600 shadow-card hover:text-brand-700 hover:ring-brand-300">
           <FileText className="size-3 shrink-0" />
           <span className="truncate">{t(recordTitle(r))}</span>
           <span className="shrink-0 text-ink-400">· {date(r.date, 'month')}</span>
@@ -51,7 +51,7 @@ export function SummaryCards({ items, linkBase }) {
   )
 }
 
-function AnswerChart({ chart }) {
+export function AnswerChart({ chart }) {
   if (!chart) return null
   if (chart.kind === 'bp') return <BpChart readings={chart.series} height={180} />
   if (chart.kind === 'lab') return <LabChart name={chart.name} unit={chart.unit} points={chart.series} def={chart.ref || paramDef(chart.key)} height={180} />
@@ -101,7 +101,7 @@ export function AiChat({ snap, linkBase, intro, compact }) {
           ) : (
             <div key={i} className="flex gap-2.5">
               <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-white"><Sparkles className="size-3.5" /></span>
-              <div className="min-w-0 flex-1 space-y-2 rounded-2xl rounded-tl-md bg-white px-3.5 py-2.5 ring-1 ring-ink-150">
+              <div className="min-w-0 flex-1 space-y-2 rounded-2xl rounded-tl-md bg-canvas px-3.5 py-2.5 shadow-card">
                 <p className="text-[14px] leading-relaxed text-ink-800">{m.text}</p>
                 {m.bullets?.length > 0 && <ul className="space-y-1 text-[13.5px] text-ink-700">{m.bullets.map((b, j) => <li key={j} className="flex gap-2"><span className="text-brand-600">•</span><span>{b}</span></li>)}</ul>}
                 <AnswerChart chart={m.chart} />
@@ -114,16 +114,16 @@ export function AiChat({ snap, linkBase, intro, compact }) {
         {thinking && (
           <div className="flex gap-2.5">
             <span className="grid size-7 place-items-center rounded-full bg-brand-600 text-white"><Sparkles className="size-3.5" /></span>
-            <div className="flex items-center gap-1 rounded-2xl bg-white px-4 py-3 ring-1 ring-ink-150">
+            <div className="flex items-center gap-1 rounded-2xl bg-canvas px-4 py-3 shadow-card">
               {[0, 1, 2].map((d) => <span key={d} className="size-1.5 animate-pulse rounded-full bg-ink-400" style={{ animationDelay: `${d * 150}ms` }} />)}
             </div>
           </div>
         )}
         <div ref={end} />
       </div>
-      <div className="scroll-x mt-3 gap-1.5">
+      <div className="scroll-x -mx-2 mt-2 gap-2.5 px-2 py-2">
         {SUGGESTED_QUESTIONS.map((s) => (
-          <button key={s.en} onClick={() => ask(t(s))} className="shrink-0 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-ink-700 hover:border-brand-400 hover:text-brand-700">
+          <button key={s.en} onClick={() => ask(t(s))} className="shrink-0 button px-3 py-1.5 text-[12.5px] font-medium text-ink-700 hover:border-brand-400 hover:text-brand-700">
             {t(s)}
           </button>
         ))}
@@ -134,7 +134,7 @@ export function AiChat({ snap, linkBase, intro, compact }) {
           <ArrowUp className="size-4" />
         </button>
       </form>
-      <p className="mt-2 text-[11.5px] text-ink-400">{L('Viora AI helps you read your records. It does not replace your doctor.', 'ভায়োরা এআই রেকর্ড বুঝতে সাহায্য করে, ডাক্তারের বিকল্প নয়।')}</p>
+      <p className="mt-2 text-[11.5px] text-ink-400">{L('This demo helper reads saved records only. It does not replace your doctor.', 'এই ডেমো সহায়ক শুধু সেভ করা রেকর্ড পড়ে, ডাক্তারের বিকল্প নয়।')}</p>
     </div>
   )
 }
