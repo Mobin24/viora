@@ -7,6 +7,13 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "leaflet/dist/leaflet.css";
 
+/* On screen only, so a page printed from dark mode still prints light. */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) { @slot; }
+  }
+}
+
 /* ------------------------------------------------------------------
    Viora design tokens: neumorphism (soft UI).
    One base surface (#E8E8E8); depth comes from paired shadows, white
@@ -22,6 +29,11 @@
   --neu-accent: #7b68ee;
   --neu-heading: #3f3f46;
   --neu-text: #52525b;
+  --chart-1: #2f6bdb;
+  --chart-2: #ec6236;
+  --chart-band: #d3ede1;
+  --chart-grid: #d3d3d9;
+  --chart-cursor: #9aa5b4;
 }
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Hind Siliguri", system-ui, sans-serif;
@@ -115,10 +127,10 @@
   --color-pulse-400: #22b8d8;
   --color-pulse-500: #11a3c6;
 
-  --shadow-card: -4px -4px 10px #fff, 4px 4px 10px #d0d0d0;
-  --shadow-raised: -5px -5px 15px #fff, 5px 5px 15px #d0d0d0;
+  --shadow-card: -4px -4px 10px var(--neu-light), 4px 4px 10px var(--neu-dark);
+  --shadow-raised: -5px -5px 15px var(--neu-light), 5px 5px 15px var(--neu-dark);
   --shadow-pop: 0 18px 50px -12px rgb(29 29 34 / 0.35);
-  --shadow-inset: inset -3px -3px 8px #fff, inset 3px 3px 8px #d0d0d0;
+  --shadow-inset: inset -3px -3px 8px var(--neu-light), inset 3px 3px 8px var(--neu-dark);
 
   --animate-scan: scanline 1.6s ease-in-out infinite;
   --animate-fade-in: fade-in 0.18s ease-out both;
@@ -232,6 +244,50 @@
 .leaflet-control-zoom a { color: var(--color-ink-700); }
 .leaflet-control-attribution { font-size: 10px; }
 .vio-pin { background: none; border: none; }
+
+/* ------------------------------------------------------------------
+   Dark mode (html.dark). The scales flip: low numbers become dark tints,
+   high numbers become light text. Solid fills that carry white text keep
+   a deep colour. Clinical red and amber stay just as distinct.
+------------------------------------------------------------------- */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --neu-base: #29292f; --neu-light: #35353d; --neu-dark: #19191d;
+    --neu-blue: #33475a; --neu-pink: #513d48;
+    --neu-accent: #9d8ff5; --neu-heading: #f1f1f4; --neu-text: #c4c4cd;
+    --color-canvas: #29292f;
+    --chart-1: #5b93f0; --chart-2: #ee7347; --chart-band: #20402f; --chart-grid: #42424b; --chart-cursor: #8a8a96;
+    --color-ink-50: #303037; --color-ink-100: #3a3a42; --color-ink-150: #42424b; --color-ink-200: #4c4c56; --color-ink-300: #70707c; --color-ink-400: #a3a3ae; --color-ink-500: #b0b0ba; --color-ink-600: #bcbcc5; --color-ink-700: #cdcdd5; --color-ink-800: #dcdce2; --color-ink-900: #f1f1f4; --color-ink-950: #ffffff;
+    --color-brand-50: #2f2b4a; --color-brand-100: #37325c; --color-brand-200: #4a4380; --color-brand-300: #6a5fc0; --color-brand-400: #8d7ff0; --color-brand-500: #8f7ff2; --color-brand-600: #a99cf7; --color-brand-700: #b8adfa; --color-brand-800: #cbc3fc; --color-brand-900: #ded9fd; --color-brand-950: #efecfe;
+    --color-mint-50: #1d332b; --color-mint-100: #214336; --color-mint-200: #2a5c49; --color-mint-300: #348f6a; --color-mint-400: #3dc08b; --color-mint-500: #45cb96; --color-mint-600: #56d3a2; --color-mint-700: #72ddb3; --color-mint-800: #98e8ca;
+    --color-azure-50: #212c40; --color-azure-100: #27374f; --color-azure-200: #33507f; --color-azure-300: #4a76bd; --color-azure-400: #6b9df0; --color-azure-500: #7aa9f4; --color-azure-600: #8fb7f7; --color-azure-700: #a9c8fa; --color-azure-800: #c5dafc;
+    --color-honey-50: #362d1d; --color-honey-100: #453720; --color-honey-200: #66501f; --color-honey-300: #8a6a24; --color-honey-400: #e9a42e; --color-honey-500: #eeb044; --color-honey-600: #f1bb5c; --color-honey-700: #f4c877; --color-honey-800: #f8d99b;
+    --color-alert-50: #3b2427; --color-alert-100: #4c2b2e; --color-alert-200: #6b3638; --color-alert-300: #944446; --color-alert-400: #e06a6a; --color-alert-500: #f07c7c; --color-alert-600: #f58f8e; --color-alert-700: #f9a9a8; --color-alert-800: #fcc3c2;
+    --color-iris-50: #2e2a45; --color-iris-100: #383253; --color-iris-200: #4b4273; --color-iris-300: #6f60ad; --color-iris-400: #a391ef; --color-iris-500: #ad9cf2; --color-iris-600: #baabf5; --color-iris-700: #cabff8;
+    --color-coral-50: #3a2822; --color-coral-100: #4d3128; --color-coral-200: #6e4031; --color-coral-300: #a3593f; --color-coral-400: #f77e53; --color-coral-500: #f98e68; --color-coral-600: #fba282; --color-coral-700: #fcb79d;
+  }
+  .dark .bg-brand-600 { background-color: #5b47cc; }
+  .dark .bg-alert-600 { background-color: #c0322f; }
+  .dark .bg-alert-500 { background-color: #da4545; }
+  .dark .bg-mint-600 { background-color: #10895e; }
+  .dark .bg-mint-700 { background-color: #0e6d4c; }
+  .dark .bg-honey-500 { background-color: #b96f13; }
+  .dark .bg-honey-700 { background-color: #935414; }
+  .dark .bg-azure-600 { background-color: #2456bf; }
+  .dark .bg-iris-600 { background-color: #6747c9; }
+  .dark .bg-coral-500 { background-color: #d54b23; }
+  .dark .bg-ink-800 { background-color: #4a4a55; }
+  .dark .bg-ink-900 { background-color: #3b3b45; }
+  .dark .bg-ink-950\/40 { background-color: rgb(0 0 0 / 0.6); }
+  .dark .button--danger { background: #c0322f; }
+  .dark .button--danger:disabled { background: var(--color-ink-100); color: var(--color-ink-400); }
+  .dark .leaflet-container { background: #29292f; }
+  .dark .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88); }
+  .dark .leaflet-popup-content-wrapper, .dark .leaflet-popup-tip, .dark .leaflet-control-zoom a { background: var(--neu-base); color: var(--color-ink-700); border-color: var(--color-ink-200); }
+  .dark .leaflet-control-attribution { background: rgb(41 41 47 / 0.85); color: var(--color-ink-500); }
+  .dark .leaflet-control-attribution a { color: var(--color-ink-700); }
+}
 
 /* Print: only the document being printed */
 @media print {

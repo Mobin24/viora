@@ -220,7 +220,7 @@ export function Modal({ open, onClose, title, subtitle, children, size = 'md', f
           </div>
         )}
         <div className={cn('min-h-0 flex-1 overflow-y-auto', !bare && 'px-5 pt-3 pb-5 sm:px-6 sm:pb-6')}>{children}</div>
-        {footer && <div className="safe-bottom shrink-0 bg-canvas px-5 py-4 shadow-[0_-6px_16px_#d0d0d0] sm:px-6">{footer}</div>}
+        {footer && <div className="safe-bottom shrink-0 bg-canvas px-5 py-4 shadow-[0_-6px_16px_var(--neu-dark)] sm:px-6">{footer}</div>}
       </div>
     </div>,
     document.body,

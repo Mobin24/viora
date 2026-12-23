@@ -3,9 +3,8 @@ import { Table2, ChartLine } from 'lucide-react'
 import { useLang } from '../lib/i18n.jsx'
 import { cn } from '../lib/utils.js'
 
-// Series colours validated for CVD separation and contrast on white
-// (dataviz validator: azure #2f6bdb + coral #ec6236, all checks pass).
-export const SERIES = ['#2f6bdb', '#ec6236']
+// Colours live in index.css (--chart-*): one set for light, one for dark.
+export const SERIES = ['var(--chart-1)', 'var(--chart-2)']
 
 function niceTicks(min, max, count = 4) {
   if (min === max) { min -= 1; max += 1 }
@@ -123,12 +122,12 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
                 x={pad.l} width={W - pad.l - pad.r}
                 y={geo.Y(Math.min(band.hi ?? geo.ticks.at(-1), geo.ticks.at(-1)))}
                 height={Math.max(0, geo.Y(Math.max(band.lo ?? geo.ticks[0], geo.ticks[0])) - geo.Y(Math.min(band.hi ?? geo.ticks.at(-1), geo.ticks.at(-1))))}
-                fill="#e5f6ee"
+                fill="var(--chart-band)"
               />
             )}
             {geo.ticks.map((tk) => (
               <g key={tk}>
-                <line x1={pad.l} x2={W - pad.r} y1={geo.Y(tk)} y2={geo.Y(tk)} stroke="#e6eaef" strokeWidth="1" />
+                <line x1={pad.l} x2={W - pad.r} y1={geo.Y(tk)} y2={geo.Y(tk)} stroke="var(--chart-grid)" strokeWidth="1" />
                 <text x={pad.l - 8} y={geo.Y(tk)} dy="0.32em" textAnchor="end" className="fill-ink-400 text-[11px]">{n(tk)}</text>
               </g>
             ))}
@@ -137,7 +136,7 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
               const anchor = !yearTicks && idx === arr.length - 1 ? 'end' : 'start'
               return <text key={d} x={x} y={H - 6} textAnchor={anchor} className="fill-ink-400 text-[11px]">{yearTicks ? n(Number(d)).replace(/,/g, '') : date(d, 'month')}</text>
             })}
-            {hover && <line x1={hoverX} x2={hoverX} y1={pad.t} y2={H - pad.b} stroke="#9aa5b4" strokeWidth="1" strokeDasharray="3 3" />}
+            {hover && <line x1={hoverX} x2={hoverX} y1={pad.t} y2={H - pad.b} stroke="var(--chart-cursor)" strokeWidth="1" strokeDasharray="3 3" />}
             {series.map((s) => {
               const pts = s.points.map((p) => [geo.X(ts(p.date)), geo.Y(p.value)])
               const last = pts.at(-1)
@@ -145,7 +144,7 @@ export function TrendChart({ series, unit, band, height = 200, className, label 
                 <g key={s.id}>
                   <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
                   {s.points.map((p, i) => (
-                    <circle key={p.date + i} cx={pts[i][0]} cy={pts[i][1]} r={hover === p.date ? 5.5 : 4} fill={s.color} stroke="#fff" strokeWidth="2" />
+                    <circle key={p.date + i} cx={pts[i][0]} cy={pts[i][1]} r={hover === p.date ? 5.5 : 4} fill={s.color} stroke="var(--neu-base)" strokeWidth="2" />
                   ))}
                   {series.length > 1 && last && (
                     <text x={last[0] + 10} y={last[1]} dy="0.32em" className="fill-ink-700 text-[12px] font-semibold">{s.name} {n(s.points.at(-1).value)}</text>

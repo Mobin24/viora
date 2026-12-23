@@ -24,3 +24,6 @@ Thumbs.db
 
 # deploy
 .vercel
+
+# documents kept on this computer
+docs/

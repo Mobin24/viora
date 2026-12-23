@@ -107,7 +107,7 @@ function Share() {
             ) : shareLive ? (
               <div className="grid gap-6 p-5 sm:grid-cols-[auto_1fr] sm:p-6">
                 <div className="mx-auto inset rounded-2xl bg-canvas p-3">
-                  <QRCodeSVG value={`${window.location.origin}/open?pid=${memberId}&code=${share.code}`} size={168} fgColor="#0b2b33" level="M" />
+                  <QRCodeSVG value={`${window.location.origin}/open?pid=${memberId}&code=${share.code}`} size={168} marginSize={2} fgColor="#0b2b33" level="M" />
                 </div>
                 <div className="min-w-0 text-center sm:text-left">
                   <p className="eyebrow">{L('One-time code', 'এককালীন কোড')}</p>

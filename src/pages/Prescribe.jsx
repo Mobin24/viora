@@ -187,7 +187,7 @@ function Prescribe() {
                     )}
                     {a.level === 'block' && (
                       <input
-                        className="mt-3 ml-[26px] h-11 w-[calc(100%-26px)] rounded-xl border border-alert-300 bg-white px-3 text-[14px] text-ink-900"
+                        className="mt-3 ml-[26px] h-11 w-[calc(100%-26px)] rounded-xl border border-alert-300 bg-canvas px-3 text-[14px] text-ink-900"
                         placeholder={L('Or give a reason to override (recorded)', 'অথবা উপেক্ষার কারণ লিখুন (রেকর্ড থাকবে)')}
                         value={overrides[a.id] || ''}
                         onChange={(e) => setOverrides((o) => ({ ...o, [a.id]: e.target.value }))}
@@ -257,7 +257,7 @@ function Prescribe() {
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-[68px] z-30 bg-canvas px-4 py-3 shadow-[0_-6px_18px_#d0d0d0] lg:bottom-0">
+      <div className="fixed inset-x-0 bottom-[68px] z-30 bg-canvas px-4 py-3 shadow-[0_-6px_18px_var(--neu-dark)] lg:bottom-0">
         <div className="mx-auto flex max-w-[1200px] items-center gap-3 lg:px-3">
           <p className="min-w-0 flex-1 truncate text-[13px] text-ink-500">
             {blocking.length ? <span className="font-semibold text-alert-700">{L(`${blocking.length} safety alert to resolve`, `${n(blocking.length)}টি নিরাপত্তা সতর্কতা সমাধান করুন`)}</span> : !f.dx.trim() ? L('Add a diagnosis', 'রোগনির্ণয় লিখুন') : !draft.length ? L('Add at least one medicine', 'অন্তত একটি ওষুধ দিন') : L(`${draft.length} medicines · ready`, `${n(draft.length)}টি ওষুধ · প্রস্তুত`)}

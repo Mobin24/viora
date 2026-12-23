@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
-  Bell, Check, CircleUserRound, ClipboardList, CloudUpload, FileText, House, IdCard, KeyRound, LogIn, LogOut, Megaphone, ArrowRightLeft,
-  RotateCcw, ScanLine, Search, Settings, ShieldCheck, Tag, UserRoundPlus, Users,
+  Bell, Check, CircleUserRound, ClipboardList, CloudUpload, FileText, House, IdCard, KeyRound, LogIn, LogOut, Megaphone, Moon, ArrowRightLeft,
+  RotateCcw, ScanLine, Search, Settings, ShieldCheck, Sun, Tag, UserRoundPlus, Users,
 } from 'lucide-react'
+import { setDark, useDark } from '../lib/theme.js'
 import Bot from './Bot.jsx'
 import DemoPhone from './DemoPhone.jsx'
 import { Logo } from './Logo.jsx'
@@ -65,10 +66,16 @@ function LangToggle() {
   const { lang, setLang } = useLang()
   const label = lang === 'en' ? 'বাংলায় দেখুন' : 'Switch to English'
   return (
-    <button type="button" onClick={() => setLang(lang === 'en' ? 'bn' : 'en')} className="button h-10 shrink-0 px-4 text-[13px]" aria-label={label} title={label}>
+    <button type="button" onClick={() => setLang(lang === 'en' ? 'bn' : 'en')} className="button h-10 shrink-0 px-3 text-[13px] sm:px-4" aria-label={label} title={label}>
       {lang === 'en' ? 'বাংলা' : 'English'}
     </button>
   )
+}
+
+function ThemeToggle() {
+  const { L } = useLang()
+  const dark = useDark()
+  return <IconButton icon={dark ? Sun : Moon} label={dark ? L('Light mode', 'লাইট মোড') : L('Dark mode', 'ডার্ক মোড')} onClick={() => setDark(!dark)} />
 }
 
 function ProfileMenu() {
@@ -159,7 +166,8 @@ function TopBar() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 lg:ml-0">
+          <ThemeToggle />
           <LangToggle />
           {user && <IconButton icon={Bell} label={L('Notifications', 'নোটিফিকেশন')} to="/notifications" badge={unread} />}
           {user ? <div className="max-lg:hidden"><ProfileMenu /></div> : <Button size="md" icon={LogIn} onClick={() => openLogin()}>{L('Log in', 'লগইন')}</Button>}
@@ -173,7 +181,7 @@ function BottomNav() {
   const { L } = useLang()
   const nav = useNav()
   return (
-    <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 bg-canvas shadow-[0_-6px_18px_#d0d0d0] lg:hidden" aria-label={L('Main', 'মূল মেনু')}>
+    <nav className="no-print safe-bottom fixed inset-x-0 bottom-0 z-40 bg-canvas shadow-[0_-6px_18px_var(--neu-dark)] lg:hidden" aria-label={L('Main', 'মূল মেনু')}>
       <div className="mx-auto flex h-[68px] max-w-lg items-stretch justify-around px-1">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn('flex min-w-[62px] flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-semibold', isActive ? 'text-brand-700' : 'text-ink-500')}>

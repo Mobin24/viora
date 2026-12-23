@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Bell, CalendarCheck, FileText, FlaskConical, KeyRound, Lock, BellRing, Info, CheckCheck, IdCard, Smartphone, ShieldCheck,
-  CircleCheck, Copy, Siren, Phone, Droplet, TriangleAlert, Pill, Users, Languages, RotateCcw, LogOut, Type, ChevronRight, Printer, Send, FileJson, Download, X,
+  CircleCheck, Copy, Siren, Phone, Droplet, TriangleAlert, Pill, Users, Languages, RotateCcw, LogOut, Type, ChevronRight, Printer, Send, FileJson, Download, Moon, X,
 } from 'lucide-react'
 import Gate from '../components/Gate.jsx'
 import { ActorAvatar, Avatar, Badge, Button, EmptyState, Field, InfoNote, PageHeader, SectionTitle, Segmented, Switch } from '../components/ui.jsx'
@@ -16,6 +16,7 @@ import { useDocumentTitle, useNow } from '../lib/hooks.js'
 import { actorInfo, getDoctor, getFacility, getPatient, notificationsFor, specialtyLabel, facilityTypeLabel } from '../lib/selectors.js'
 import { cancelAppointment, applyProfessional, markAllRead, markRead, registerPatient, sendOtp } from '../lib/actions.js'
 import { snapshotWithDb } from '../lib/ai.js'
+import { setDark, useDark } from '../lib/theme.js'
 import { downloadJson, toFhirBundle } from '../lib/fhir.js'
 import { AREAS, HOME_LOCATION, SPECIALTIES, TIMINGS } from '../data/catalog.js'
 import { cn, copyText, digitsOnly } from '../lib/utils.js'
@@ -137,7 +138,7 @@ function RegisterPatient() {
             <p className="text-[14px] text-ink-600">{t(created.name)}</p>
           </div>
           <div className="space-y-4 p-6">
-            <div className="mx-auto w-fit inset rounded-2xl p-3"><QRCodeSVG value={`viora:${created.id}`} size={132} fgColor="#0b2b33" /></div>
+            <div className="mx-auto w-fit inset rounded-2xl p-3"><QRCodeSVG value={`viora:${created.id}`} size={132} marginSize={2} fgColor="#0b2b33" /></div>
             <p className="text-[13.5px] text-ink-600">{L('This ID stays the same for life, across every doctor, hospital and lab. Doctors see your records only when you give them a code.', 'এই আইডি আজীবন একই থাকবে, সব ডাক্তার, হাসপাতাল ও ল্যাবে। আপনি কোড দিলেই কেবল ডাক্তার রেকর্ড দেখবেন।')}</p>
             <div className="flex gap-2">
               <Button variant="secondary" block icon={Copy} onClick={async () => { await copyText(created.id); toast(L('ID copied', 'আইডি কপি হয়েছে')) }}>{L('Copy ID', 'আইডি কপি')}</Button>
@@ -293,12 +294,14 @@ function SettingsCard() {
   const { L, lang, setLang } = useLang()
   const { toast, confirm } = useToast()
   const navigate = useNavigate()
+  const dark = useDark()
   const [large, setLarge] = useState(() => document.documentElement.classList.contains('text-large'))
   return (
     <section className="card space-y-4 p-4">
       <SectionTitle title={L('Settings', 'সেটিংস')} />
       <div className="flex items-center gap-3"><Languages className="size-5 text-ink-400" /><p className="flex-1 text-[14.5px] font-semibold text-ink-800">{L('Language', 'ভাষা')}</p><Segmented value={lang} onChange={setLang} items={[{ value: 'en', label: 'English' }, { value: 'bn', label: 'বাংলা' }]} /></div>
       <div className="flex items-center gap-3"><Type className="size-5 text-ink-400" /><div className="flex-1"><Switch checked={large} onChange={(v) => { setLarge(v); document.documentElement.classList.toggle('text-large', v); localStorage.setItem('viora.large', v ? '1' : '') }} label={L('Larger text', 'বড় লেখা')} /></div></div>
+      <div className="flex items-center gap-3"><Moon className="size-5 text-ink-400" /><div className="flex-1"><Switch checked={dark} onChange={setDark} label={L('Dark mode', 'ডার্ক মোড')} /></div></div>
       <div className="flex flex-wrap gap-2 border-t border-ink-100 pt-4">
         <Button variant="secondary" icon={RotateCcw} onClick={async () => { if (await confirm({ title: L('Reset demo data?', 'ডেমো ডেটা রিসেট করবেন?'), body: L('All changes in this browser go back to the starting state.', 'এই ব্রাউজারের সব পরিবর্তন শুরুর অবস্থায় ফিরবে।'), confirmLabel: L('Reset', 'রিসেট'), tone: 'danger' })) { reset(); toast(L('Demo data reset', 'ডেমো ডেটা রিসেট হয়েছে')) } }}>{L('Reset demo', 'ডেমো রিসেট')}</Button>
         <Button variant="danger-soft" icon={LogOut} onClick={() => { logout(); navigate('/') }}>{L('Log out', 'লগআউট')}</Button>
@@ -335,7 +338,7 @@ function PatientMe() {
           <h1 className="text-[22px] font-bold text-ink-900">{t(p.name)}</h1>
           <p className="text-[13.5px] text-ink-500">{L(`${patientAge(p.dob, now)} yrs`, `${n(patientAge(p.dob, now))} বছর`)} · {p.blood} · {p.phone}</p>
         </div>
-        <div className="inset rounded-2xl p-2"><QRCodeSVG value={`viora:${p.id}`} size={64} fgColor="#0b2b33" /></div>
+        <div className="inset rounded-2xl p-2"><QRCodeSVG value={`viora:${p.id}`} size={64} marginSize={2} fgColor="#0b2b33" /></div>
         <div className="w-full sm:w-auto"><p className="eyebrow">{L('Health ID', 'হেলথ আইডি')}</p><p className="font-mono text-[18px] font-bold text-ink-900">{p.id}</p></div>
       </section>
       <div className="grid gap-5 md:grid-cols-2">
@@ -461,7 +464,7 @@ function Emergency() {
             </a>
           )}
           <div className="flex items-center gap-3 border-t border-dashed border-ink-300 pt-4">
-            <QRCodeSVG value={`viora:${p.id}`} size={72} fgColor="#0b2b33" />
+            <QRCodeSVG value={`viora:${p.id}`} size={72} marginSize={2} fgColor="#0b2b33" />
             <div className="text-[12.5px] text-ink-500"><p className="font-mono text-[14px] font-bold text-ink-900">{p.id}</p><p>{L('Doctors: ask the family for a Viora code to see the full history.', 'ডাক্তার: পুরো ইতিহাস দেখতে পরিবারের কাছে ভায়োরা কোড চান।')}</p></div>
           </div>
         </div>
