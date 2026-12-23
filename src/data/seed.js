@@ -2,9 +2,9 @@
 // uses fixed dates (it is history); feed, queue and notifications are placed
 // relative to the moment the demo is seeded so the app always looks "live".
 
-import { HOUR, MIN, isoDate } from '../lib/utils.js'
+import { HOUR, MIN, addDays, isoDate } from '../lib/utils.js'
 
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 
 export const DEMO_ACCOUNTS = {
   patient: { id: 'VR-2049-1187', password: 'patient123', name: 'Rahim Uddin' },
@@ -890,6 +890,20 @@ function careSeed(now) {
   }
 }
 
+// Sample notices only. None of them is a real or government announcement.
+function noticeSeed(now) {
+  const at = new Date(now - 6 * HOUR).toISOString()
+  const day = (d) => addDays(isoDate(now), d)
+  return [
+    { id: 'nt-01', at, image: 'vaccine', audience: 'flu', facilityId: 'HS-30011', date: day(4), title: T('Winter flu vaccine day', 'শীতের ফ্লু টিকা দিবস'), body: T('Flu vaccine from 9 AM to 2 PM. Bring your Health ID.', 'সকাল ৯টা থেকে দুপুর ২টা পর্যন্ত ফ্লু টিকা। হেলথ আইডি সাথে আনুন।') },
+    { id: 'nt-02', at, image: 'child-vaccine', audience: 'child', facilityId: 'HS-30311', date: day(9), title: T('Child vaccine check', 'শিশুর টিকা যাচাই'), body: T('A nurse checks the vaccine card and gives any missed dose.', 'নার্স টিকার কার্ড দেখে বাদ পড়া ডোজ দেবেন।') },
+    { id: 'nt-03', at, image: 'bp-check', audience: 'bp', facilityId: 'HS-30120', date: day(6), title: T('Free pressure and sugar check', 'বিনামূল্যে প্রেশার ও সুগার পরীক্ষা'), body: T('A free camp for adults. No serial needed.', 'বড়দের জন্য ফ্রি ক্যাম্প। সিরিয়াল লাগবে না।') },
+    { id: 'nt-04', at, image: 'mosquito', audience: 'dengue', test: 'ns1', facilityId: null, date: null, title: T('Dengue: stop mosquitoes at home', 'ডেঙ্গু: ঘরে মশা জন্মাতে দেবেন না'), body: T('Empty water from pots, tubs and tyres. If fever starts, see a doctor early.', 'টব, বালতি ও টায়ারের জমা পানি ফেলে দিন। জ্বর এলে দ্রুত ডাক্তার দেখান।') },
+    { id: 'nt-05', at, image: 'eye-exam', audience: 'sugar', facilityId: 'HS-30176', date: day(13), title: T('Eye check for people with high sugar', 'বেশি সুগার থাকলে চোখ পরীক্ষা'), body: T('High sugar can harm the eyes slowly. A yearly check helps find it early.', 'বেশি সুগার ধীরে ধীরে চোখের ক্ষতি করতে পারে। বছরে একবার পরীক্ষা করলে আগেই ধরা পড়ে।') },
+    { id: 'nt-06', at, image: 'lab-tubes', audience: 'all', facilityId: 'HS-30002', date: day(11), title: T('Blood donation day', 'রক্তদান দিবস'), body: T('Staff check your health first and tell you if you can donate.', 'আগে স্বাস্থ্য পরীক্ষা করে জানানো হবে আপনি রক্ত দিতে পারবেন কি না।') },
+  ]
+}
+
 function accessSeed(now) {
   const ago = (mins) => new Date(now - mins * MIN).toISOString()
   const grants = [
@@ -926,6 +940,7 @@ export function createSeed(now) {
     passwords: { doctor: 'doctor123', facility: 'hospital123', assistant: 'assistant123', admin: 'admin123' },
     records: [...rahimRecords(), ...recentAntibiotics(now), ...familyRecords(), ...otherPatientRecords(today)],
     shares: [],
+    notices: noticeSeed(now),
     grants: access.grants,
     accessLog: access.accessLog,
     queue: day.queue,

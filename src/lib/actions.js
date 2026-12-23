@@ -504,3 +504,14 @@ export function setTestPrice(db, facilityId, testKey, { price, off }) {
   f.tests[testKey] = price
   f.offerPct = { ...f.offerPct, [testKey]: off || 0 }
 }
+
+// ---------------------------------------------------------------------------
+// Admin: health notices
+// ---------------------------------------------------------------------------
+export function addNotice(db, now, { title, body, image, audience, facilityId, date }) {
+  db.notices.unshift({ id: rid('nt'), at: iso(now), title: T(title.trim(), title.trim()), body: T(body.trim(), body.trim()), image, audience, facilityId: facilityId || null, date: date || null })
+}
+
+export function removeNotice(db, id) {
+  db.notices = db.notices.filter((x) => x.id !== id)
+}

@@ -18,6 +18,7 @@ import LabDesk, { LabPricesPage, UploadReportPage } from './pages/Lab.jsx'
 import { NotificationsPage, RegisterPage, MePage, EmergencyPage, AboutPage } from './pages/Account.jsx'
 import { EmergencyAccessPage, PrescriptionPage, PrescriptionsPage, ReferralsPage, VerifyPage } from './pages/Care.jsx'
 import { AdminLogPage, AdminPage, AdminReviewsPage, AssistantPage, AssistantRegisterPage } from './pages/Staff.jsx'
+import { AdminNoticesPage, NoticesPage } from './pages/Notices.jsx'
 import { FindPage, DoctorProfilePage, FacilityProfilePage } from './pages/Directory.jsx'
 
 export default function App() {
@@ -51,6 +52,8 @@ export default function App() {
                   <Route path="admin" element={<AdminPage />} />
                   <Route path="admin/reviews" element={<AdminReviewsPage />} />
                   <Route path="admin/log" element={<AdminLogPage />} />
+                  <Route path="notices" element={<NoticesPage />} />
+                  <Route path="admin/notices" element={<AdminNoticesPage />} />
                   <Route path="lab" element={<LabDesk />} />
                   <Route path="lab/upload" element={<UploadReportPage />} />
                   <Route path="lab/prices" element={<LabPricesPage />} />

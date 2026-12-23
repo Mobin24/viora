@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
-  Bell, Check, CircleUserRound, ClipboardList, CloudUpload, FileText, House, IdCard, KeyRound, LogIn, LogOut, ArrowRightLeft,
+  Bell, Check, CircleUserRound, ClipboardList, CloudUpload, FileText, House, IdCard, KeyRound, LogIn, LogOut, Megaphone, ArrowRightLeft,
   RotateCcw, ScanLine, Search, Settings, ShieldCheck, Tag, UserRoundPlus, Users,
 } from 'lucide-react'
 import Bot from './Bot.jsx'
@@ -53,6 +53,7 @@ export function useNav() {
     admin: [
       { to: '/admin', label: L('Approvals', 'অনুমোদন'), icon: ClipboardList, end: true },
       { to: '/admin/reviews', label: L('Reviews', 'যাচাই'), icon: ShieldCheck },
+      { to: '/admin/notices', label: L('Notices', 'বার্তা'), icon: Megaphone },
       { to: '/admin/log', label: L('Access log', 'অ্যাক্সেস লগ'), icon: KeyRound },
       me,
     ],

@@ -1,8 +1,9 @@
 import { Link, Navigate } from 'react-router'
-import { Building2, ChevronRight, FileText, FlaskConical, HeartPulse, KeyRound, LogIn, QrCode, ShieldCheck, Siren, Sparkles, Stethoscope, UserRoundPlus } from 'lucide-react'
+import { Building2, ChevronRight, FileText, FlaskConical, HeartPulse, KeyRound, LogIn, Megaphone, QrCode, ShieldCheck, Siren, Sparkles, Stethoscope, UserRoundPlus } from 'lucide-react'
 import { Avatar, Badge, Button } from '../components/ui.jsx'
 import { LogoMark } from '../components/Logo.jsx'
 import { NextVisit, TodayMedicines, usePatientToday } from '../components/today.jsx'
+import { HomeNotice } from '../components/notices.jsx'
 import { RecordRow } from '../components/records.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useData } from '../lib/store.jsx'
@@ -49,6 +50,7 @@ function PatientHome() {
           <NextVisit data={data} />
           <TodayMedicines data={data} />
         </div>
+        <HomeNotice data={data} />
         <div className="min-w-0 space-y-6">
           <section className="card p-5">
             <div className="flex items-center gap-3">
@@ -170,6 +172,7 @@ function Landing() {
       <section className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 pb-10 text-[14px]">
         <Link to="/verify" className="inline-flex items-center gap-2 font-semibold text-brand-700"><QrCode className="size-4" />{L('Pharmacy: check a prescription', 'ফার্মেসি: প্রেসক্রিপশন যাচাই')}</Link>
         <Link to="/find?tab=tests" className="inline-flex items-center gap-2 font-semibold text-brand-700"><FlaskConical className="size-4" />{L('Compare test prices', 'পরীক্ষার দাম তুলনা')}</Link>
+        <Link to="/notices" className="inline-flex items-center gap-2 font-semibold text-brand-700"><Megaphone className="size-4" />{L('Health notices', 'স্বাস্থ্য বার্তা')}</Link>
         <Link to="/about" className="font-semibold text-ink-600">{L('About this demo', 'এই ডেমো সম্পর্কে')}</Link>
       </section>
     </div>

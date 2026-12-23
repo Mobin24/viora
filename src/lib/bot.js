@@ -37,6 +37,7 @@ const EMERGENCY = has(/emergency|joru?ri|zoruri|999|জরুরি|৯৯৯/i)
 const REPORT = has(/((last|latest|new|notun|shesh|sesh|recent) (report|prescription|record))|report (dekha|open|khul|dao|kothay)|(open|show|dekhao).*(report|prescription)|(রিপোর্ট|প্রেসক্রিপশন).*(দেখ|খোল|দাও|দিন)/i)
 const PRICE = has(/price|cost|how much|dam\b|daam|khoroch|taka|koto (lage|lagbe|porbe)|cheap|kom dam|দাম|খরচ|টাকা|কত লাগ/i)
 const BOOK = has(/\bbook|serial|appointment|সিরিয়াল|বুক (কর|দা)|ডাক্তার (খুঁজ|দেখা)|(find|need|khuj|lagbe|dekhabo).*(doctor|specialist)|doctor.*(khuj|lagbe|dekhabo|dorkar)/i)
+const NOTICE = has(/notice|\bcamp\b|campaign|health camp|ক্যাম্প|বার্তা|নোটিশ/i)
 const NEAR = has(/near|kache|kase|map|hospital|clinic|হাসপাতাল|কাছে|ম্যাপ/i)
 const ADD = has(/(add|jog|scan|upload|purono|old).*(paper|prescription|report|record|kagoj)|(যোগ|স্ক্যান|পুরনো)/i)
 const MISTAKE = has(/mistake|wrong|\bbhul\b|\bvul\b|ভুল/i)
@@ -106,6 +107,8 @@ export function respond(question, { user, db, snap, last, i }) {
       links: [go(L('See all and book', 'সব দেখুন ও বুক করুন'), `/find?tab=tests&q=${encodeURIComponent(LAB_TESTS[key].short)}`)], last: { q: 'price' },
     })
   }
+
+  if (NOTICE(q) && role !== 'admin') return say(L('Vaccine days, camps and warnings are here. The ones that fit you come first.', 'টিকা, ক্যাম্প ও সতর্কতা এখানে। আপনার সাথে মেলে এমনগুলো আগে।'), { links: [go(L('Health notices', 'স্বাস্থ্য বার্তা'), '/notices')] })
 
   // 4. Patient actions.
   if (role === 'patient') {
